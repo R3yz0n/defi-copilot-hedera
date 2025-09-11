@@ -18,6 +18,7 @@ import { MessageActions } from './message-actions';
 import { PreviewAttachment } from './preview-attachment';
 import { Weather } from './weather';
 import { WalletBalance } from './wallet-balance';
+import { SwapResult } from './swap-result';
 import equal from 'fast-deep-equal';
 import { cn, sanitizeText } from '@/lib/utils';
 import { Button } from './ui/button';
@@ -209,6 +210,102 @@ const PurePreviewMessage = ({
                       {state === 'output-available' && (
                         <ToolOutput
                           output={<WalletBalance walletBalance={part.output} />}
+                          errorText={undefined}
+                        />
+                      )}
+                    </ToolContent>
+                  </Tool>
+                );
+              }
+
+              if (type === 'tool-getTokenBalances') {
+                const { toolCallId, state } = part;
+
+                return (
+                  <Tool key={toolCallId} defaultOpen={true}>
+                    <ToolHeader type="tool-getTokenBalances" state={state} />
+                    <ToolContent>
+                      {state === 'input-available' && (
+                        <ToolInput input={part.input} />
+                      )}
+                      {state === 'output-available' && (
+                        <ToolOutput
+                          output={
+                            <div className="space-y-4">
+                              <div className="text-lg font-semibold">
+                                Token Balances
+                              </div>
+                              <div className="grid grid-cols-1 gap-3">
+                                {part.output.balances?.map((balance: any) => (
+                                  <div
+                                    key={balance.symbol}
+                                    className="flex items-center justify-between p-3 rounded-lg bg-muted/50"
+                                  >
+                                    <div className="flex items-center gap-3">
+                                      <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-sm font-bold">
+                                        {balance.symbol === 'HBAR'
+                                          ? '₪'
+                                          : balance.symbol === 'USDC'
+                                            ? '$'
+                                            : balance.symbol === 'USDT'
+                                              ? '₮'
+                                              : balance.symbol === 'DAI'
+                                                ? '◈'
+                                                : balance.symbol === 'WETH'
+                                                  ? 'Ξ'
+                                                  : '?'}
+                                      </div>
+                                      <div>
+                                        <div className="font-medium">
+                                          {balance.symbol}
+                                        </div>
+                                        <div className="text-sm text-muted-foreground">
+                                          {balance.name}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <div className="text-right">
+                                      <div className="font-medium">
+                                        {balance.balanceFormatted}
+                                      </div>
+                                      <div className="text-sm text-muted-foreground">
+                                        ${balance.usdValue?.toFixed(2)}
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                              <div className="text-center p-3 bg-gradient-to-r from-purple-500/10 to-indigo-500/10 rounded-lg">
+                                <div className="text-xl font-bold">
+                                  ${part.output.totalValue?.toFixed(2)}
+                                </div>
+                                <div className="text-sm text-muted-foreground">
+                                  Total Portfolio Value
+                                </div>
+                              </div>
+                            </div>
+                          }
+                          errorText={undefined}
+                        />
+                      )}
+                    </ToolContent>
+                  </Tool>
+                );
+              }
+
+              if (type === 'tool-tokenSwap') {
+                const { toolCallId, state } = part;
+
+                return (
+                  <Tool key={toolCallId} defaultOpen={true}>
+                    <ToolHeader type="tool-tokenSwap" state={state} />
+                    <ToolContent>
+                      {state === 'input-available' && (
+                        <ToolInput input={part.input} />
+                      )}
+                      {state === 'output-available' && (
+                        <ToolOutput
+                          output={<SwapResult result={part.output} />}
                           errorText={undefined}
                         />
                       )}
