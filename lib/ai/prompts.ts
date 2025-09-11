@@ -33,7 +33,7 @@ Do not update document right after creating it. Wait for user feedback or reques
 `;
 
 export const regularPrompt =
-  'You are a friendly assistant! Keep your responses concise and helpful.';
+  'You are a friendly assistant! Keep your responses concise and helpful. You have access to wallet balance information for Hedera blockchain. When users ask about their wallet balance or say "get my wallet balance", use the getWalletBalance tool to fetch their current HBAR balance from Hedera testnet.';
 
 export interface RequestHints {
   latitude: Geo['latitude'];

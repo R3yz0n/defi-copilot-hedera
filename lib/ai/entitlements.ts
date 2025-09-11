@@ -24,6 +24,10 @@ export const entitlementsByUserType: Record<UserType, Entitlements> = {
   },
 
   /*
-   * TODO: For users with an account and a paid membership
+   * For users with wallet authentication
    */
+  wallet: {
+    maxMessagesPerDay: 100,
+    availableChatModelIds: ['chat-model', 'chat-model-reasoning'],
+  },
 };

@@ -1,12 +1,17 @@
 import { compare } from 'bcrypt-ts';
 import NextAuth, { type DefaultSession } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
-import { createGuestUser, getUser } from '@/lib/db/queries';
+import {
+  createGuestUser,
+  getUser,
+  getUserByWalletAddress,
+} from '@/lib/db/queries';
 import { authConfig } from './auth.config';
 import { DUMMY_PASSWORD } from '@/lib/constants';
+import { authenticateWalletUser } from '@/lib/auth/wallet-auth';
 import type { DefaultJWT } from 'next-auth/jwt';
 
-export type UserType = 'guest' | 'regular';
+export type UserType = 'guest' | 'regular' | 'wallet';
 
 declare module 'next-auth' {
   interface Session extends DefaultSession {
@@ -19,6 +24,7 @@ declare module 'next-auth' {
   interface User {
     id?: string;
     email?: string | null;
+    walletAddress?: string | null;
     type: UserType;
   }
 }
@@ -60,6 +66,31 @@ export const {
         if (!passwordsMatch) return null;
 
         return { ...user, type: 'regular' };
+      },
+    }),
+    Credentials({
+      id: 'wallet',
+      credentials: {},
+      async authorize({ address, signature, message }: any) {
+        if (!address || !signature || !message) {
+          return null;
+        }
+
+        const user = await authenticateWalletUser({
+          address,
+          signature,
+          message,
+        });
+
+        if (!user) {
+          return null;
+        }
+
+        return {
+          id: user.id,
+          walletAddress: user.walletAddress,
+          type: 'wallet',
+        };
       },
     }),
     Credentials({
