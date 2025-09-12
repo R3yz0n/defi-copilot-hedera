@@ -80,6 +80,43 @@ export async function createGuestUser() {
   }
 }
 
+export async function getUserByWalletAddress(
+  walletAddress: string,
+): Promise<Array<User>> {
+  try {
+    return await db
+      .select()
+      .from(user)
+      .where(eq(user.walletAddress, walletAddress));
+  } catch (error) {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to get user by wallet address',
+    );
+  }
+}
+
+export async function createWalletUser(walletAddress: string) {
+  try {
+    return await db
+      .insert(user)
+      .values({
+        walletAddress,
+        authType: 'wallet',
+      })
+      .returning({
+        id: user.id,
+        walletAddress: user.walletAddress,
+        authType: user.authType,
+      });
+  } catch (error) {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to create wallet user',
+    );
+  }
+}
+
 export async function saveChat({
   id,
   userId,
