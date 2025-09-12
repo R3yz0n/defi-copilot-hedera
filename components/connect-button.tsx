@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { useAccount, useDisconnect, useSignMessage } from 'wagmi';
 import { toast } from '@/components/toast';
+import { Button } from '@/components/ui/button';
 import { signIn } from 'next-auth/react';
+import { useEffect, useState } from 'react';
+import { useAccount, useDisconnect, useSignMessage } from 'wagmi';
 
 export default function ConnectButton() {
   const { address, isConnected } = useAccount();
@@ -26,7 +26,6 @@ export default function ConnectButton() {
     }
 
     setIsSigning(true);
-
     try {
       // Generate a unique nonce and message
       const nonce = Math.random().toString(36).substring(2, 15);
@@ -74,7 +73,19 @@ export default function ConnectButton() {
       } else {
         throw new Error(result.error || 'Authentication failed');
       }
-    } catch (error) {
+    } catch (error: any) {
+      // Check if user rejected the signature request
+      if (
+        error?.cause?.code === 4001 ||
+        error?.code === 4001 ||
+        error?.message?.includes('User rejected') ||
+        error?.message?.includes('not been authorized')
+      ) {
+        console.log('User rejected signature request');
+        // Don't show error toast for user rejection
+        disconnect();
+        return;
+      }
       const errorMessage =
         error instanceof Error ? error.message : 'Sign in failed';
       toast({
