@@ -75,7 +75,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className="antialiased">
+      <body className="antialiased" suppressHydrationWarning>
         <ContextProvider cookies={cookies}>
           <ThemeProvider
             attribute="class"
