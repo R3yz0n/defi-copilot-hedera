@@ -7,6 +7,7 @@ import './globals.css';
 import { SessionProvider } from 'next-auth/react';
 import { headers } from 'next/headers';
 import ContextProvider from '@/context';
+import StoreProvider from '@/lib/store/StoreProvider';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://chat.vercel.ai'),
@@ -76,17 +77,19 @@ export default async function RootLayout({
         />
       </head>
       <body className="antialiased" suppressHydrationWarning>
-        <ContextProvider cookies={cookies}>
-          <ThemeProvider
-            attribute="class"
-            defaultTheme="system"
-            enableSystem
-            disableTransitionOnChange
-          >
-            <Toaster position="top-center" />
-            <SessionProvider>{children}</SessionProvider>
-          </ThemeProvider>
-        </ContextProvider>
+        <StoreProvider>
+          <ContextProvider cookies={cookies}>
+            <ThemeProvider
+              attribute="class"
+              defaultTheme="system"
+              enableSystem
+              disableTransitionOnChange
+            >
+              <Toaster position="top-center" />
+              <SessionProvider>{children}</SessionProvider>
+            </ThemeProvider>
+          </ContextProvider>
+        </StoreProvider>
       </body>
     </html>
   );
