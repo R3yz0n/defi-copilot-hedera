@@ -5,10 +5,11 @@ import { Button } from '@/components/ui/button';
 import { signIn } from 'next-auth/react';
 import { useEffect, useState } from 'react';
 import { useAccount, useDisconnect, useSignMessage } from 'wagmi';
-import { useAppDispatch } from '@/lib/store/hooks';
+import { useAppDispatch, useAppSelector } from '@/lib/store/hooks';
 import {
   setWalletAddress,
   clearWalletAddress,
+  setAuthenticated,
 } from '@/lib/store/features/userAccountDetailsSlice';
 
 export default function ConnectButton() {
@@ -16,8 +17,10 @@ export default function ConnectButton() {
   const { disconnect } = useDisconnect();
   const { signMessageAsync } = useSignMessage();
   const dispatch = useAppDispatch();
+  const isAuthenticated = useAppSelector(
+    (state) => state.userAccountDetails.isAuthenticated,
+  );
   const [isSigning, setIsSigning] = useState(false);
-  const [hasSigned, setHasSigned] = useState(false);
 
   // Update Redux store when wallet connects/disconnects
   useEffect(() => {
@@ -30,10 +33,10 @@ export default function ConnectButton() {
 
   // Auto-trigger sign message when wallet connects
   useEffect(() => {
-    if (isConnected && address && !hasSigned && !isSigning) {
+    if (isConnected && address && !isAuthenticated && !isSigning) {
       handleWalletSignIn();
     }
-  }, [isConnected, address, hasSigned, isSigning]);
+  }, [isConnected, address, isAuthenticated, isSigning]);
 
   const handleWalletSignIn = async () => {
     if (!isConnected || !address) {
@@ -84,7 +87,7 @@ export default function ConnectButton() {
           description: 'Successfully authenticated with wallet!',
         });
 
-        setHasSigned(true);
+        dispatch(setAuthenticated(true));
       } else {
         throw new Error(result.error || 'Authentication failed');
       }
@@ -120,7 +123,7 @@ export default function ConnectButton() {
         </span>
         {isSigning ? (
           <span className="text-xs text-muted-foreground">Signing...</span>
-        ) : hasSigned ? (
+        ) : isAuthenticated ? (
           <span className="text-xs text-green-600">✓ Authenticated</span>
         ) : (
           <Button
@@ -136,7 +139,6 @@ export default function ConnectButton() {
           variant="outline"
           size="sm"
           onClick={() => {
-            setHasSigned(false);
             disconnect();
             dispatch(clearWalletAddress());
           }}
