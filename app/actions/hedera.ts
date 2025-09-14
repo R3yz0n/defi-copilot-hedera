@@ -11,13 +11,13 @@ export async function createHederaAccountAction() {
     console.log('Private Key:', result.privateKey);
     return {
       success: true,
-      data: result
+      data: result,
     };
   } catch (error) {
     console.error('❌ Error creating Hedera account:', error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error'
+      error: error instanceof Error ? error.message : 'Unknown error',
     };
   }
 }
