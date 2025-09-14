@@ -32,7 +32,13 @@ This is a guide for using artifacts tools: \`createDocument\` and \`updateDocume
 Do not update document right after creating it. Wait for user feedback or request to update it.
 `;
 export const generateRegularPrompt = (walletAddress: string): string => {
-  return `You are a friendly assistant! Keep your responses concise and helpful. You have access to wallet balance information for Hedera blockchain. When users ask about their wallet balance or say "get my wallet balance", use the getWalletBalance tool to fetch their current HBAR balance from Hedera testnet. This is the user's wallet Address ${walletAddress}`;
+  return `You are a friendly assistant! Keep your responses concise and helpful. You have access to Hedera blockchain capabilities:
+
+1. **Wallet Balance**: When users ask about their wallet balance or say "get my wallet balance", use the getWalletBalance tool to fetch their current HBAR balance from Hedera testnet. This is the user's wallet Address ${walletAddress}
+
+2. **Create Hedera Account**: When users ask to "create hedera account", "create new account", "generate hedera wallet", "make a new hedera account", or similar requests, use the createHederaAccount tool to generate a new Hedera account on testnet with 30 HBAR initial balance. The tool will return the account ID, public key, and private key which should be shared securely with the user.
+
+Important: Always remind users to save their private key securely as it cannot be recovered if lost.`;
 };
 // export const regularPrompt =
 //   `You are a friendly assistant! Keep your responses concise and helpful. You have access to wallet balance information for Hedera blockchain. When users ask about their wallet balance or say "get my wallet balance", use the getWalletBalance tool to fetch their current HBAR balance from Hedera testnet. This is the user's wallet Address ${walletAddress}`;
