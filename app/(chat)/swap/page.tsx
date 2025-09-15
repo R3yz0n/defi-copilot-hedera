@@ -29,7 +29,7 @@ export default function SwapPage() {
           <h2 className="text-2xl font-bold mb-6 text-center">Features</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="text-center p-6 rounded-lg bg-muted/50">
-              <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-purple-500/20 flex items-center justify-center">
+              <div className="size-12 mx-auto mb-4 rounded-full bg-purple-500/20 flex items-center justify-center">
                 <span className="text-purple-500 font-bold text-xl">₪</span>
               </div>
               <h3 className="font-semibold mb-2">Popular Tokens</h3>
@@ -39,7 +39,7 @@ export default function SwapPage() {
             </div>
 
             <div className="text-center p-6 rounded-lg bg-muted/50">
-              <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-blue-500/20 flex items-center justify-center">
+              <div className="size-12 mx-auto mb-4 rounded-full bg-blue-500/20 flex items-center justify-center">
                 <span className="text-blue-500 font-bold text-xl">⚡</span>
               </div>
               <h3 className="font-semibold mb-2">Fast Swaps</h3>
@@ -49,7 +49,7 @@ export default function SwapPage() {
             </div>
 
             <div className="text-center p-6 rounded-lg bg-muted/50">
-              <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-green-500/20 flex items-center justify-center">
+              <div className="size-12 mx-auto mb-4 rounded-full bg-green-500/20 flex items-center justify-center">
                 <span className="text-green-500 font-bold text-xl">💰</span>
               </div>
               <h3 className="font-semibold mb-2">Real-time Quotes</h3>
@@ -65,7 +65,7 @@ export default function SwapPage() {
           <h2 className="text-2xl font-bold mb-6 text-center">How to Use</h2>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="text-center">
-              <div className="w-8 h-8 mx-auto mb-3 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold">
+              <div className="size-8 mx-auto mb-3 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold">
                 1
               </div>
               <h3 className="font-semibold mb-2">Connect Wallet</h3>
@@ -75,7 +75,7 @@ export default function SwapPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-8 h-8 mx-auto mb-3 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold">
+              <div className="size-8 mx-auto mb-3 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold">
                 2
               </div>
               <h3 className="font-semibold mb-2">Select Tokens</h3>
@@ -85,7 +85,7 @@ export default function SwapPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-8 h-8 mx-auto mb-3 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold">
+              <div className="size-8 mx-auto mb-3 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold">
                 3
               </div>
               <h3 className="font-semibold mb-2">Enter Amount</h3>
@@ -95,7 +95,7 @@ export default function SwapPage() {
             </div>
 
             <div className="text-center">
-              <div className="w-8 h-8 mx-auto mb-3 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold">
+              <div className="size-8 mx-auto mb-3 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold">
                 4
               </div>
               <h3 className="font-semibold mb-2">Confirm Swap</h3>

@@ -138,13 +138,13 @@ export function TokenBalanceCard({
       <Card className={cx('w-full', className)}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Wallet className="h-5 w-5" />
+            <Wallet className="size-5" />
             Token Balances
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-center py-8">
-            <Wallet className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+            <Wallet className="size-12 mx-auto text-muted-foreground mb-4" />
             <p className="text-muted-foreground mb-4">
               Connect your wallet to view token balances
             </p>
@@ -164,7 +164,7 @@ export function TokenBalanceCard({
       <CardHeader>
         <CardTitle className="flex items-center justify-between">
           <span className="flex items-center gap-2">
-            <Wallet className="h-5 w-5" />
+            <Wallet className="size-5" />
             Token Balances
           </span>
           <Button
@@ -174,7 +174,7 @@ export function TokenBalanceCard({
             disabled={isLoading}
           >
             <RefreshCw
-              className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`}
+              className={`size-4 ${isLoading ? 'animate-spin' : ''}`}
             />
           </Button>
         </CardTitle>
@@ -197,7 +197,7 @@ export function TokenBalanceCard({
             >
               <div className="flex items-center gap-3">
                 <div
-                  className={`w-10 h-10 rounded-full ${balance.color} flex items-center justify-center text-white font-bold`}
+                  className={`size-10 rounded-full ${balance.color} flex items-center justify-center text-white font-bold`}
                 >
                   {balance.logo}
                 </div>
@@ -223,9 +223,9 @@ export function TokenBalanceCard({
                   )}
                 >
                   {balance.priceChange24h >= 0 ? (
-                    <TrendingUp className="h-3 w-3" />
+                    <TrendingUp className="size-3" />
                   ) : (
-                    <TrendingDown className="h-3 w-3" />
+                    <TrendingDown className="size-3" />
                   )}
                   {Math.abs(balance.priceChange24h).toFixed(2)}%
                 </div>
@@ -244,7 +244,7 @@ export function TokenBalanceCard({
         {/* Loading State */}
         {isLoading && (
           <div className="text-center py-4">
-            <RefreshCw className="h-6 w-6 mx-auto animate-spin text-muted-foreground" />
+            <RefreshCw className="size-6 mx-auto animate-spin text-muted-foreground" />
             <p className="text-sm text-muted-foreground mt-2">
               Loading balances...
             </p>
@@ -301,7 +301,7 @@ export function TokenBalanceCompact({ className }: { className?: string }) {
   if (!isConnected) {
     return (
       <div className={cx('flex items-center gap-2', className)}>
-        <Wallet className="h-4 w-4 text-muted-foreground" />
+        <Wallet className="size-4 text-muted-foreground" />
         <span className="text-sm text-muted-foreground">Connect wallet</span>
       </div>
     );
@@ -312,7 +312,7 @@ export function TokenBalanceCompact({ className }: { className?: string }) {
       {balances.map((balance) => (
         <div key={balance.symbol} className="flex items-center gap-2">
           <div
-            className={`w-6 h-6 rounded-full ${balance.color} flex items-center justify-center text-xs text-white font-bold`}
+            className={`size-6 rounded-full ${balance.color} flex items-center justify-center text-xs text-white font-bold`}
           >
             {balance.logo}
           </div>
@@ -325,7 +325,7 @@ export function TokenBalanceCompact({ className }: { className?: string }) {
         </div>
       ))}
       {isLoading && (
-        <RefreshCw className="h-4 w-4 animate-spin text-muted-foreground" />
+        <RefreshCw className="size-4 animate-spin text-muted-foreground" />
       )}
     </div>
   );

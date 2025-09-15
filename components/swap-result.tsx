@@ -60,7 +60,7 @@ export function SwapResult({ result }: SwapResultProps) {
       <Card className="w-full max-w-md mx-auto border-red-200 bg-red-50/50">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-red-600">
-            <XCircle className="h-5 w-5" />
+            <XCircle className="size-5" />
             Swap Failed
           </CardTitle>
         </CardHeader>
@@ -82,7 +82,7 @@ export function SwapResult({ result }: SwapResultProps) {
     <Card className="w-full max-w-md mx-auto border-green-200 bg-green-50/50">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-green-600">
-          <CheckCircle className="h-5 w-5" />
+          <CheckCircle className="size-5" />
           Swap Successful
         </CardTitle>
       </CardHeader>
@@ -95,7 +95,7 @@ export function SwapResult({ result }: SwapResultProps) {
           {/* From Token */}
           <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-purple-500 flex items-center justify-center text-white font-bold text-sm">
+              <div className="size-8 rounded-full bg-purple-500 flex items-center justify-center text-white font-bold text-sm">
                 {result.fromToken?.symbol === 'HBAR'
                   ? '₪'
                   : result.fromToken?.symbol === 'USDC'
@@ -125,13 +125,13 @@ export function SwapResult({ result }: SwapResultProps) {
 
           {/* Arrow */}
           <div className="flex justify-center">
-            <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+            <ArrowUpDown className="size-4 text-muted-foreground" />
           </div>
 
           {/* To Token */}
           <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center text-white font-bold text-sm">
+              <div className="size-8 rounded-full bg-blue-500 flex items-center justify-center text-white font-bold text-sm">
                 {result.toToken?.symbol === 'HBAR'
                   ? '₪'
                   : result.toToken?.symbol === 'USDC'
@@ -180,9 +180,9 @@ export function SwapResult({ result }: SwapResultProps) {
                 )}
               >
                 {result.priceImpact > 0.5 ? (
-                  <TrendingUp className="h-3 w-3" />
+                  <TrendingUp className="size-3" />
                 ) : (
-                  <TrendingDown className="h-3 w-3" />
+                  <TrendingDown className="size-3" />
                 )}
                 {result.priceImpact.toFixed(2)}%
               </span>
@@ -209,7 +209,7 @@ export function SwapResult({ result }: SwapResultProps) {
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Gas Used</span>
               <span className="flex items-center gap-1">
-                <Zap className="h-3 w-3" />
+                <Zap className="size-3" />
                 {result.gasEstimate} HBAR
               </span>
             </div>
@@ -231,9 +231,9 @@ export function SwapResult({ result }: SwapResultProps) {
                   // In a real implementation, this would open the transaction in a block explorer
                   navigator.clipboard.writeText(result.transactionHash || '');
                 }}
-                className="h-6 w-6 p-0"
+                className="size-6 p-0"
               >
-                <ExternalLink className="h-3 w-3" />
+                <ExternalLink className="size-3" />
               </Button>
             </div>
           </div>
@@ -242,7 +242,7 @@ export function SwapResult({ result }: SwapResultProps) {
         {/* Network and Timestamp */}
         <div className="flex justify-between items-center text-xs text-muted-foreground">
           <div className="flex items-center gap-1">
-            <Clock className="h-3 w-3" />
+            <Clock className="size-3" />
             {formatTimestamp(result.timestamp)}
           </div>
           <Badge variant="outline" className="text-xs">
