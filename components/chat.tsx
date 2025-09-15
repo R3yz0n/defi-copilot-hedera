@@ -13,7 +13,7 @@ import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import type { Session } from 'next-auth';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { unstable_serialize } from 'swr/infinite';
 import { Artifact } from './artifact';
@@ -46,11 +46,17 @@ export function Chat({
     initialVisibilityType,
   });
   const walletAddress = useAppSelector(
-    (store) => store.userAccountDetails.walletAddress,
+    (store) => (store.userAccountDetails as any).walletAddress,
   );
-  const chatBody = {
-    walletAddress,
-  };
+
+  // Use ref to always get the current wallet address value
+  const walletAddressRef = useRef(walletAddress);
+
+  // Update ref whenever wallet address changes
+  useEffect(() => {
+    walletAddressRef.current = walletAddress;
+  }, [walletAddress]);
+
   const { mutate } = useSWRConfig();
   const { setDataStream } = useDataStream();
 
@@ -79,7 +85,9 @@ export function Chat({
             message: messages.at(-1),
             selectedChatModel: initialChatModel,
             selectedVisibilityType: visibilityType,
-            chatBody,
+            chatBody: {
+              walletAddress: walletAddressRef.current,
+            },
             ...body,
           },
         };
@@ -93,6 +101,12 @@ export function Chat({
     },
     onError: (error) => {
       if (error instanceof ChatSDKError) {
+        toast({
+          type: 'error',
+          description: error.message,
+        });
+      } else if (error instanceof Error) {
+        // Handle wallet authentication error and other custom errors
         toast({
           type: 'error',
           description: error.message,
@@ -169,6 +183,7 @@ export function Chat({
               setMessages={setMessages}
               sendMessage={sendMessage}
               selectedVisibilityType={visibilityType}
+              walletAddress={walletAddress}
             />
           )}
         </div>
@@ -189,6 +204,7 @@ export function Chat({
         votes={votes}
         isReadonly={isReadonly}
         selectedVisibilityType={visibilityType}
+        walletAddress={walletAddress}
       />
     </>
   );
