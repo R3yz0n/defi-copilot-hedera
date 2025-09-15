@@ -211,13 +211,13 @@ export function TokenSwap() {
       <Card className="w-full max-w-md mx-auto">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <TrendingUp className="h-5 w-5" />
+            <TrendingUp className="size-5" />
             Token Swap
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-center py-8">
-            <Wallet className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+            <Wallet className="size-12 mx-auto text-muted-foreground mb-4" />
             <p className="text-muted-foreground mb-4">
               Connect your wallet to start swapping tokens
             </p>
@@ -235,7 +235,7 @@ export function TokenSwap() {
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
             <span className="flex items-center gap-2">
-              <Wallet className="h-4 w-4" />
+              <Wallet className="size-4" />
               Your Balances
             </span>
             <Button
@@ -245,7 +245,7 @@ export function TokenSwap() {
               disabled={isLoading}
             >
               <RefreshCw
-                className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`}
+                className={`size-4 ${isLoading ? 'animate-spin' : ''}`}
               />
             </Button>
           </CardTitle>
@@ -258,7 +258,7 @@ export function TokenSwap() {
                 className="flex items-center justify-between p-2 rounded-lg bg-muted/50"
               >
                 <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold">
+                  <div className="size-6 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold">
                     {
                       POPULAR_TOKENS.find((t) => t.symbol === balance.symbol)
                         ?.logo
@@ -286,7 +286,7 @@ export function TokenSwap() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <TrendingUp className="h-5 w-5" />
+            <TrendingUp className="size-5" />
             Token Swap
           </CardTitle>
         </CardHeader>
@@ -315,7 +315,7 @@ export function TokenSwap() {
                     <SelectItem key={token.symbol} value={token.symbol}>
                       <div className="flex items-center gap-2">
                         <div
-                          className={`w-4 h-4 rounded-full ${token.color} flex items-center justify-center text-xs text-white`}
+                          className={`size-4 rounded-full ${token.color} flex items-center justify-center text-xs text-white`}
                         >
                           {token.logo}
                         </div>
@@ -355,7 +355,7 @@ export function TokenSwap() {
               onClick={swapTokens}
               className="rounded-full p-2"
             >
-              <ArrowUpDown className="h-4 w-4" />
+              <ArrowUpDown className="size-4" />
             </Button>
           </div>
 
@@ -383,7 +383,7 @@ export function TokenSwap() {
                     <SelectItem key={token.symbol} value={token.symbol}>
                       <div className="flex items-center gap-2">
                         <div
-                          className={`w-4 h-4 rounded-full ${token.color} flex items-center justify-center text-xs text-white`}
+                          className={`size-4 rounded-full ${token.color} flex items-center justify-center text-xs text-white`}
                         >
                           {token.logo}
                         </div>
@@ -472,7 +472,7 @@ export function TokenSwap() {
           >
             {isSwapping ? (
               <>
-                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                <RefreshCw className="size-4 mr-2 animate-spin" />
                 Swapping...
               </>
             ) : (

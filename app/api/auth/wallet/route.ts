@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { type NextRequest, NextResponse } from 'next/server';
 import { authenticateWalletUser } from '@/lib/auth/wallet-auth';
 
 export async function POST(request: NextRequest) {
