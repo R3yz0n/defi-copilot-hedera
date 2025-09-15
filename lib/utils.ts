@@ -34,7 +34,15 @@ export async function fetchWithErrorHandlers(
     const response = await fetch(input, init);
 
     if (!response.ok) {
-      const { code, cause } = await response.json();
+      const errorData = await response.json();
+
+      // Handle wallet authentication error
+      if (errorData.error === 'Authentication Required') {
+        throw new Error(errorData.message);
+      }
+
+      // Handle standard ChatSDKError format
+      const { code, cause } = errorData;
       throw new ChatSDKError(code as ErrorCode, cause);
     }
 
