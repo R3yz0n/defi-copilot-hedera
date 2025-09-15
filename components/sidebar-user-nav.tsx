@@ -1,10 +1,10 @@
 'use client';
 
 import { ChevronUp } from 'lucide-react';
-import Image from 'next/image';
 import type { User } from 'next-auth';
 import { signOut, useSession } from 'next-auth/react';
 import { useTheme } from 'next-themes';
+import Image from 'next/image';
 
 import {
   DropdownMenu,
@@ -18,10 +18,10 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { useRouter } from 'next/navigation';
-import { toast } from './toast';
-import { LoaderIcon } from './icons';
 import { guestRegex } from '@/lib/constants';
+import { useRouter } from 'next/navigation';
+import { LoaderIcon } from './icons';
+import { toast } from './toast';
 
 export function SidebarUserNav({ user }: { user: User }) {
   const router = useRouter();

@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { createHederaAccountAction } from '@/app/actions/hedera';
 
 export const createHederaAccount = tool({
-  description: 'Create a new Hedera account on the testnet with initial balance',
+  description:
+    'Create a new Hedera account on the testnet with initial balance',
   inputSchema: z.object({
     trigger: z
       .string()
@@ -35,7 +36,8 @@ export const createHederaAccount = tool({
         return {
           success: false,
           error: result.error || 'Failed to create Hedera account',
-          message: 'Sorry, I encountered an error while creating your Hedera account. Please try again.',
+          message:
+            'Sorry, I encountered an error while creating your Hedera account. Please try again.',
           timestamp: new Date().toISOString(),
         };
       }
@@ -44,8 +46,10 @@ export const createHederaAccount = tool({
 
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error occurred',
-        message: 'An unexpected error occurred while creating your Hedera account. Please try again later.',
+        error:
+          error instanceof Error ? error.message : 'Unknown error occurred',
+        message:
+          'An unexpected error occurred while creating your Hedera account. Please try again later.',
         timestamp: new Date().toISOString(),
       };
     }
