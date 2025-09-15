@@ -2,6 +2,7 @@
 
 import type { User } from 'next-auth';
 import { useRouter } from 'next/navigation';
+import { useAppSelector } from '@/lib/store/hooks';
 
 import { PlusIcon } from '@/components/icons';
 import { SidebarHistory } from '@/components/sidebar-history';
@@ -21,6 +22,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 export function AppSidebar({ user }: { user: User | undefined }) {
   const router = useRouter();
   const { setOpenMobile } = useSidebar();
+  const walletAddress = useAppSelector(
+    (state) => (state.userAccountDetails as any).walletAddress,
+  );
+  const isWalletAuthenticated = useAppSelector(
+    (state) => (state.userAccountDetails as any).isAuthenticated,
+  );
 
   return (
     <Sidebar className="group-data-[side=left]:border-r-0">
@@ -77,7 +84,11 @@ export function AppSidebar({ user }: { user: User | undefined }) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarHistory user={user} />
+        <SidebarHistory
+          user={user}
+          walletAddress={walletAddress}
+          isWalletAuthenticated={isWalletAuthenticated}
+        />
       </SidebarContent>
       <SidebarFooter>{user && <SidebarUserNav user={user} />}</SidebarFooter>
     </Sidebar>

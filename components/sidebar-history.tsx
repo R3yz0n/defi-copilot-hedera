@@ -93,7 +93,15 @@ export function getChatHistoryPaginationKey(
   return `/api/history?ending_before=${firstChatFromPage.id}&limit=${PAGE_SIZE}`;
 }
 
-export function SidebarHistory({ user }: { user: User | undefined }) {
+export function SidebarHistory({
+  user,
+  walletAddress,
+  isWalletAuthenticated,
+}: {
+  user: User | undefined;
+  walletAddress?: string | null;
+  isWalletAuthenticated?: boolean;
+}) {
   const { setOpenMobile } = useSidebar();
   const { id } = useParams();
 
@@ -148,12 +156,15 @@ export function SidebarHistory({ user }: { user: User | undefined }) {
     }
   };
 
-  if (!user) {
+  // Check if user is logged in AND wallet is authenticated
+  if (!user || !isWalletAuthenticated) {
     return (
       <SidebarGroup>
         <SidebarGroupContent>
           <div className="px-2 text-zinc-500 w-full flex flex-row justify-center items-center text-sm gap-2">
-            Login to save and revisit previous chats!
+            {!user
+              ? 'Login to save and revisit previous chats!'
+              : 'Connect your wallet to view your chat history!'}
           </div>
         </SidebarGroupContent>
       </SidebarGroup>

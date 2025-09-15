@@ -2,7 +2,8 @@
 
 import { toast } from '@/components/toast';
 import { Button } from '@/components/ui/button';
-import { signIn } from 'next-auth/react';
+import { signIn, signOut } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAccount, useDisconnect, useSignMessage } from 'wagmi';
 import { useAppDispatch, useAppSelector } from '@/lib/store/hooks';
@@ -17,8 +18,9 @@ export default function ConnectButton() {
   const { disconnect } = useDisconnect();
   const { signMessageAsync } = useSignMessage();
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const isAuthenticated = useAppSelector(
-    (state) => state.userAccountDetails.isAuthenticated,
+    (state) => (state.userAccountDetails as any).isAuthenticated,
   );
   const [isSigning, setIsSigning] = useState(false);
 
@@ -138,9 +140,15 @@ export default function ConnectButton() {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => {
+          onClick={async () => {
+            // Disconnect wallet
             disconnect();
+            // Clear wallet address from Redux
             dispatch(clearWalletAddress());
+            // Sign out from NextAuth session
+            await signOut({ redirect: false });
+            // Redirect to homepage and replace history to prevent going back
+            router.replace('/');
           }}
         >
           Disconnect
