@@ -87,7 +87,7 @@ export async function POST(request: Request) {
       message: ChatMessage;
       selectedChatModel: ChatModel['id'];
       selectedVisibilityType: VisibilityType;
-      chatBody: { walletAddress: string };
+      chatBody: { walletAddress: string | null };
     } = requestBody;
     const session = await auth();
     const { walletAddress } = chatBody;
@@ -95,6 +95,20 @@ export async function POST(request: Request) {
 
     if (!session?.user) {
       return new ChatSDKError('unauthorized:chat').toResponse();
+    }
+
+    // Check if wallet address is provided
+    if (!walletAddress) {
+      return new Response(
+        JSON.stringify({
+          error: 'Authentication Required',
+          message: 'Please connect your wallet to use the chat.',
+        }),
+        {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      );
     }
 
     const userType: UserType = session.user.type;
