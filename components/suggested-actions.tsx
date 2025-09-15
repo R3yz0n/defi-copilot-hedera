@@ -1,22 +1,25 @@
 'use client';
 
+import type { ChatMessage } from '@/lib/types';
+import type { UseChatHelpers } from '@ai-sdk/react';
 import { motion } from 'framer-motion';
 import { memo } from 'react';
-import type { UseChatHelpers } from '@ai-sdk/react';
-import type { VisibilityType } from './visibility-selector';
-import type { ChatMessage } from '@/lib/types';
+import { toast } from 'sonner';
 import { Suggestion } from './elements/suggestion';
+import type { VisibilityType } from './visibility-selector';
 
 interface SuggestedActionsProps {
   chatId: string;
   sendMessage: UseChatHelpers<ChatMessage>['sendMessage'];
   selectedVisibilityType: VisibilityType;
+  walletAddress?: string | null;
 }
 
 function PureSuggestedActions({
   chatId,
   sendMessage,
   selectedVisibilityType,
+  walletAddress,
 }: SuggestedActionsProps) {
   const suggestedActions = [
     'What are the advantages of using Next.js?',
@@ -41,6 +44,12 @@ function PureSuggestedActions({
           <Suggestion
             suggestion={suggestedAction}
             onClick={(suggestion) => {
+              // Check if wallet is connected
+              if (!walletAddress) {
+                toast.error('Please connect your wallet to use the chat.');
+                return;
+              }
+
               window.history.replaceState({}, '', `/chat/${chatId}`);
               sendMessage({
                 role: 'user',
@@ -63,6 +72,7 @@ export const SuggestedActions = memo(
     if (prevProps.chatId !== nextProps.chatId) return false;
     if (prevProps.selectedVisibilityType !== nextProps.selectedVisibilityType)
       return false;
+    if (prevProps.walletAddress !== nextProps.walletAddress) return false;
 
     return true;
   },

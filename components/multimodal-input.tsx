@@ -46,6 +46,7 @@ function PureMultimodalInput({
   sendMessage,
   className,
   selectedVisibilityType,
+  walletAddress,
 }: {
   chatId: string;
   input: string;
@@ -59,6 +60,7 @@ function PureMultimodalInput({
   sendMessage: UseChatHelpers<ChatMessage>['sendMessage'];
   className?: string;
   selectedVisibilityType: VisibilityType;
+  walletAddress?: string | null;
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { width } = useWindowSize();
@@ -112,6 +114,12 @@ function PureMultimodalInput({
   const [uploadQueue, setUploadQueue] = useState<Array<string>>([]);
 
   const submitForm = useCallback(() => {
+    // Check if wallet is connected
+    if (!walletAddress) {
+      toast.error('Please connect your wallet to use the chat');
+      return;
+    }
+
     window.history.replaceState({}, '', `/chat/${chatId}`);
 
     sendMessage({
@@ -147,6 +155,7 @@ function PureMultimodalInput({
     setLocalStorageInput,
     width,
     chatId,
+    walletAddress,
   ]);
 
   const uploadFile = async (file: File) => {
@@ -244,6 +253,7 @@ function PureMultimodalInput({
             sendMessage={sendMessage}
             chatId={chatId}
             selectedVisibilityType={selectedVisibilityType}
+            walletAddress={walletAddress}
           />
         )}
 
@@ -343,6 +353,7 @@ export const MultimodalInput = memo(
     if (!equal(prevProps.attachments, nextProps.attachments)) return false;
     if (prevProps.selectedVisibilityType !== nextProps.selectedVisibilityType)
       return false;
+    if (prevProps.walletAddress !== nextProps.walletAddress) return false;
 
     return true;
   },
