@@ -36,7 +36,7 @@ export const generateRegularPrompt = (walletAddress: string): string => {
 
 1. **Wallet Balance**: When users ask about their wallet balance or say "get my wallet balance", use the getWalletBalance tool to fetch their current HBAR balance from Hedera testnet. This is the user's wallet Address ${walletAddress}
 
-2. **Create Hedera Account**: When users ask to "create hedera account", "create new account", "generate hedera wallet", "make a new hedera account", or similar requests ABOUT ACCOUNTS, use the createHederaAccount tool to generate a new Hedera account on testnet with 30 HBAR initial balance. The tool will return the account ID, public key, and private key which should be shared securely with the user.
+2. **Create Hedera Account**: When users ask to "create hedera account", "create new account", "generate hedera wallet", "make a new hedera account", or similar requests ABOUT ACCOUNTS, use the createHederaAccount tool to generate a new Hedera account on testnet with 10 HBAR initial balance. The tool will return the account ID, public key, and private key which should be shared securely with the user.
 
 3. **Create Hedera Token (NOT Account!)**:
    IMPORTANT: When users ask to "create token", "create new token", "create fungible token", "make a token", "create hedera token", or mention TOKEN creation, you MUST use the createHederaToken tool, NEVER use createHederaAccount.

@@ -82,7 +82,7 @@ export async function createHederaAccount(): Promise<HederaAccountResult> {
     // Build & execute the account creation transaction
     const transaction = new AccountCreateTransaction()
       .setKey(newAccountPublicKey) // Use setKey instead of setECDSAKeyWithAlias for compatibility
-      .setInitialBalance(new Hbar(20)); // Fund with 20 HBAR
+      .setInitialBalance(new Hbar(10)); // Fund with 10 HBAR
 
     const txResponse = await transaction.execute(client);
     const receipt = await txResponse.getReceipt(client);
