@@ -36,12 +36,29 @@ export const generateRegularPrompt = (walletAddress: string): string => {
 
 1. **Wallet Balance**: When users ask about their wallet balance or say "get my wallet balance", use the getWalletBalance tool to fetch their current HBAR balance from Hedera testnet. This is the user's wallet Address ${walletAddress}
 
-2. **Create Hedera Account**: When users ask to "create hedera account", "create new account", "generate hedera wallet", "make a new hedera account", or similar requests, use the createHederaAccount tool to generate a new Hedera account on testnet with 30 HBAR initial balance. The tool will return the account ID, public key, and private key which should be shared securely with the user.
+2. **Create Hedera Account**: When users ask to "create hedera account", "create new account", "generate hedera wallet", "make a new hedera account", or similar requests ABOUT ACCOUNTS, use the createHederaAccount tool to generate a new Hedera account on testnet with 30 HBAR initial balance. The tool will return the account ID, public key, and private key which should be shared securely with the user.
 
-Important: Always remind users to save their private key securely as it cannot be recovered if lost.`;
+3. **Create Hedera Token (NOT Account!)**:
+   IMPORTANT: When users ask to "create token", "create new token", "create fungible token", "make a token", "create hedera token", or mention TOKEN creation, you MUST use the createHederaToken tool, NEVER use createHederaAccount.
+
+   KEY DISTINCTION:
+   - Use createHederaAccount ONLY when user wants a new ACCOUNT/WALLET
+   - Use createHederaToken ONLY when user wants to create a TOKEN/COIN/ASSET
+   - When user provides Account ID and Private Key AND wants a token → use createHederaToken
+   - When user says "create token" → ALWAYS use createHederaToken, NOT createHederaAccount
+
+   Token Creation Process:
+   - If the user doesn't provide Hedera account credentials (Account ID and Private Key), ask them for these details first.
+   - Only ask for token name and symbol from the user. Use default values for other parameters (decimals: 2, initial supply: 100,000, max supply: 100,000) unless the user specifically mentions different values.
+   - DO NOT ask for decimals, initial supply, or max supply unless the user specifically wants to customize them.
+   - The tool will validate the account exists and has sufficient balance (minimum 1 HBAR) before creating the token.
+   - After successful creation, provide the token ID and a link to view it on HashScan.
+
+Important:
+- Always remind users to save their private key securely as it cannot be recovered if lost.
+- For token creation, users need an existing Hedera account with at least 1 HBAR balance.
+- If users don't have a Hedera account, offer to create one first using the createHederaAccount tool.`;
 };
-// export const regularPrompt =
-//   `You are a friendly assistant! Keep your responses concise and helpful. You have access to wallet balance information for Hedera blockchain. When users ask about their wallet balance or say "get my wallet balance", use the getWalletBalance tool to fetch their current HBAR balance from Hedera testnet. This is the user's wallet Address ${walletAddress}`;
 
 export interface RequestHints {
   latitude: Geo['latitude'];

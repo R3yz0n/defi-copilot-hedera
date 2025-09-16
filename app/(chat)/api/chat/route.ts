@@ -6,6 +6,7 @@ import { systemPrompt, type RequestHints } from '@/lib/ai/prompts';
 import { myProvider } from '@/lib/ai/providers';
 import { createDocument } from '@/lib/ai/tools/create-document';
 import { createHederaAccount } from '@/lib/ai/tools/create-hedera-account';
+import { createHederaToken } from '@/lib/ai/tools/create-hedera-token';
 import { getWalletBalance } from '@/lib/ai/tools/get-wallet-balance';
 import { getWeather } from '@/lib/ai/tools/get-weather';
 import { requestSuggestions } from '@/lib/ai/tools/request-suggestions';
@@ -188,6 +189,7 @@ export async function POST(request: Request) {
                   'getWalletBalance',
                   'createHederaAccount',
                   'getTokenBalances',
+                  'createHederaToken',
                   'tokenSwap',
                   'createDocument',
                   'updateDocument',
@@ -198,6 +200,7 @@ export async function POST(request: Request) {
             getWeather,
             getWalletBalance,
             createHederaAccount,
+            createHederaToken,
             getTokenBalances,
             tokenSwap,
             createDocument: createDocument({ session, dataStream }),

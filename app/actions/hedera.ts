@@ -1,7 +1,16 @@
 'use server';
 
-import { createHederaAccount } from '@/lib/hedera/create-account';
+import { createHederaAccount } from '@/create-account';
+import { createHederaToken, type HederaTokenResult } from '@/create-token';
 
+/**
+ * The function `createHederaAccountAction` creates a Hedera account and returns the account details or
+ * an error message.
+ * @returns The `createHederaAccountAction` function returns an object with either a `success` key set
+ * to `true` and a `data` key containing the result of creating a Hedera account, or a `success` key
+ * set to `false` and an `error` key containing the error message if an error occurs during the account
+ * creation process.
+ */
 export async function createHederaAccountAction() {
   try {
     const result = await createHederaAccount();
@@ -18,6 +27,63 @@ export async function createHederaAccountAction() {
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error',
+    };
+  }
+}
+
+/**
+ * This TypeScript function creates a Hedera token with specified options and returns a promise with
+ * the result or any errors encountered.
+ * @param [options] - The `createHederaTokenAction` function takes in an optional `options` object with
+ * the following parameters:
+ * @returns The function `createHederaTokenAction` returns a Promise that resolves to an object with
+ * the following properties:
+ * - `success`: A boolean indicating whether the token creation was successful.
+ * - `data`: An optional `HederaTokenResult` object containing information about the created token,
+ * such as `tokenId`, `tokenName`, `tokenSymbol`, and `treasuryAccountId`.
+ * - `error
+ */
+export async function createHederaTokenAction(options?: {
+  tokenName?: string;
+  tokenSymbol?: string;
+  decimals?: number;
+  initialSupply?: number;
+  maxSupply?: number;
+  memo?: string;
+  // Custom operator credentials (optional)
+  operatorId?: string;
+  operatorKey?: string;
+}): Promise<{
+  success: boolean;
+  data?: HederaTokenResult;
+  error?: string;
+  requiresCredentials?: boolean;
+}> {
+  try {
+    const result = await createHederaToken(options);
+    console.log('✅ Token created successfully!');
+    console.log('Token ID:', result.tokenId);
+    console.log('Token Name:', result.tokenName);
+    console.log('Token Symbol:', result.tokenSymbol);
+    console.log('Treasury Account:', result.treasuryAccountId);
+    return {
+      success: true,
+      data: result,
+    };
+  } catch (error) {
+    console.error('❌ Error creating Hedera token:', error);
+
+    // Check if error is due to missing credentials
+    const errorMessage =
+      error instanceof Error ? error.message : 'Unknown error';
+    const requiresCredentials =
+      errorMessage.includes('CREDENTIALS_REQUIRED') ||
+      errorMessage.includes('credentials are required');
+
+    return {
+      success: false,
+      error: errorMessage,
+      requiresCredentials,
     };
   }
 }
