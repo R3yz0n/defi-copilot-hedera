@@ -1,5 +1,5 @@
 // Test script to verify token creation with custom credentials and validation
-import { createHederaToken } from './create-token';
+import { createHederaToken } from './lib/hedera/create-token';
 
 async function testTokenWithValidation() {
   console.log('🧪 Testing Token Creation with Account Validation...\n');

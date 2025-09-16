@@ -1,7 +1,10 @@
 'use server';
 
-import { createHederaAccount } from '@/create-account';
-import { createHederaToken, type HederaTokenResult } from '@/create-token';
+import { createHederaAccount } from '@/lib/hedera/create-account';
+import {
+  createHederaToken,
+  type HederaTokenResult,
+} from '@/lib/hedera/create-token';
 
 /**
  * The function `createHederaAccountAction` creates a Hedera account and returns the account details or
