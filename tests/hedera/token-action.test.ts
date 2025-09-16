@@ -1,5 +1,5 @@
 // Test script to verify token creation action works
-import { createHederaTokenAction } from './app/actions/hedera';
+import { createHederaTokenAction } from '@/app/actions/hedera';
 
 async function testTokenAction() {
   console.log('🧪 Testing Hedera Token Creation Action...\n');

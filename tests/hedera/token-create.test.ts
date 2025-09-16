@@ -1,7 +1,7 @@
 import {
   createHederaToken,
   queryTokenBalance,
-} from './lib/hedera/create-token';
+} from '@/lib/hedera/create-token';
 
 // Test token creation with custom parameters
 async function testTokenCreation() {
