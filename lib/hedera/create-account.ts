@@ -10,6 +10,7 @@ export interface HederaAccountResult {
   accountId: string;
   publicKey: string;
   privateKey: string;
+  evmAddress?: string;
 }
 
 export class HederaAccountError extends Error {
@@ -22,64 +23,49 @@ export class HederaAccountError extends Error {
   }
 }
 
+/**
+ * Creates a new Hedera account on testnet
+ * @returns Promise with account details including accountId, publicKey, and privateKey
+ * @throws HederaAccountError if environment variables are missing or account creation fails
+ */
 export async function createHederaAccount(): Promise<HederaAccountResult> {
-  let /* The `client` variable in the provided TypeScript code is used to interact with the Hedera
-  network. It is an instance of the `Client` class from the `@hashgraph/sdk` library. The
-  `client` is responsible for managing the connection to the network, setting the operator
-  (account used to pay for transactions), executing transactions (such as creating new
-  accounts), and retrieving transaction receipts. */
-    client: Client | null = null;
+  let client: Client | null = null;
 
   try {
+    // Load operator credentials from environment variables
     const operatorId = process.env.OPERATOR_ID;
-    const operatorKey = process.env.OPERATOR_KEY;
+    const operatorKeyString = process.env.OPERATOR_KEY;
 
-    if (!operatorId || !operatorKey) {
+    if (!operatorId || !operatorKeyString) {
       throw new HederaAccountError(
-        'Environment variables OPERATOR_ID or OPERATOR_KEY are missing or invalid.',
+        'Environment variables OPERATOR_ID or OPERATOR_KEY are missing.',
         'INVALID_CONFIG',
       );
     }
 
+    // Parse the private key correctly from hex format
+    let operatorKey: PrivateKey;
     try {
-      client = Client.forTestnet();
+      operatorKey = PrivateKey.fromStringECDSA(operatorKeyString);
     } catch (error) {
       throw new HederaAccountError(
-        `Failed to initialize Hedera client: ${
-          error instanceof Error ? error.message : 'Unknown error'
-        }`,
+        `Invalid operator key format: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        'INVALID_KEY_FORMAT',
+      );
+    }
+
+    // Initialize the client for testnet
+    try {
+      client = Client.forTestnet();
+      client.setOperator(operatorId, operatorKey);
+    } catch (error) {
+      throw new HederaAccountError(
+        `Failed to initialize Hedera client: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'CLIENT_INIT_FAILED',
       );
     }
 
-    try {
-      client.setOperator(operatorId, operatorKey);
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : '';
-
-      if (errorMessage.includes('INVALID_SIGNATURE')) {
-        throw new HederaAccountError(
-          'Mismatch between operator key and ID. Verify OPERATOR_ID and OPERATOR_KEY.',
-          'INVALID_SIGNATURE',
-        );
-      }
-
-      if (
-        errorMessage.includes('INVALID_ACCOUNT_ID') ||
-        errorMessage.includes('INVALID_PRIVATE_KEY')
-      ) {
-        throw new HederaAccountError(
-          'Check environment variable values for OPERATOR_ID and OPERATOR_KEY.',
-          'INVALID_CREDENTIALS',
-        );
-      }
-
-      throw new HederaAccountError(
-        `Failed to set operator: ${errorMessage}`,
-        'OPERATOR_SET_FAILED',
-      );
-    }
-
+    // Generate a new key pair
     let newAccountPrivateKey: PrivateKey;
     let newAccountPublicKey: PublicKey;
 
@@ -88,26 +74,18 @@ export async function createHederaAccount(): Promise<HederaAccountResult> {
       newAccountPublicKey = newAccountPrivateKey.publicKey;
     } catch (error) {
       throw new HederaAccountError(
-        `Failed to generate key pair: ${
-          error instanceof Error ? error.message : 'Unknown error'
-        }`,
+        `Failed to generate key pair: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'KEY_GENERATION_FAILED',
       );
     }
 
-    if (!newAccountPublicKey) {
-      throw new HederaAccountError(
-        'Failed to generate public key for new account.',
-        'KEY_REQUIRED',
-      );
-    }
+    // Build & execute the account creation transaction
+    const transaction = new AccountCreateTransaction()
+      .setKey(newAccountPublicKey) // Use setKey instead of setECDSAKeyWithAlias for compatibility
+      .setInitialBalance(new Hbar(10)); // Fund with 10 HBAR
 
-    const transaction = await new AccountCreateTransaction()
-      .setKey(newAccountPublicKey)
-      .setInitialBalance(new Hbar(10))
-      .execute(client);
-
-    const receipt = await transaction.getReceipt(client);
+    const txResponse = await transaction.execute(client);
+    const receipt = await txResponse.getReceipt(client);
     const newAccountId = receipt.accountId;
 
     if (!newAccountId) {
@@ -117,12 +95,17 @@ export async function createHederaAccount(): Promise<HederaAccountResult> {
       );
     }
 
+    // Get EVM address
+    const evmAddress = `0x${newAccountPublicKey.toEvmAddress()}`;
+
     client.close();
 
+    // Return the result with all necessary information
     return {
       accountId: newAccountId.toString(),
       publicKey: newAccountPublicKey.toString(),
-      privateKey: newAccountPrivateKey.toString(),
+      privateKey: `0x${newAccountPrivateKey.toStringRaw()}`,
+      evmAddress,
     };
   } catch (error) {
     if (client) {
@@ -134,14 +117,17 @@ export async function createHederaAccount(): Promise<HederaAccountResult> {
     }
 
     throw new HederaAccountError(
-      `Error creating account: ${
-        error instanceof Error ? error.message : 'Unknown error'
-      }`,
+      `Error creating account: ${error instanceof Error ? error.message : 'Unknown error'}`,
       'UNKNOWN_ERROR',
     );
   }
 }
 
+/**
+ * Creates a new Hedera account with network selection
+ * @param network - The network to use ('testnet' or 'mainnet')
+ * @returns Promise with account details
+ */
 export async function createHederaAccountWithNetwork(
   network: 'testnet' | 'mainnet' = 'testnet',
 ): Promise<HederaAccountResult> {
@@ -149,14 +135,16 @@ export async function createHederaAccountWithNetwork(
 
   try {
     const operatorId = process.env.OPERATOR_ID;
-    const operatorKey = process.env.OPERATOR_KEY;
+    const operatorKeyString = process.env.OPERATOR_KEY;
 
-    if (!operatorId || !operatorKey) {
+    if (!operatorId || !operatorKeyString) {
       throw new HederaAccountError(
         'Environment variables OPERATOR_ID or OPERATOR_KEY are missing.',
         'INVALID_CONFIG',
       );
     }
+
+    const operatorKey = PrivateKey.fromStringECDSA(operatorKeyString);
 
     client = network === 'mainnet' ? Client.forMainnet() : Client.forTestnet();
     client.setOperator(operatorId, operatorKey);
@@ -164,7 +152,7 @@ export async function createHederaAccountWithNetwork(
     const newAccountPrivateKey = PrivateKey.generateECDSA();
     const newAccountPublicKey = newAccountPrivateKey.publicKey;
 
-    const initialBalance = network === 'mainnet' ? new Hbar(1) : new Hbar(30);
+    const initialBalance = network === 'mainnet' ? new Hbar(1) : new Hbar(20);
 
     const transaction = await new AccountCreateTransaction()
       .setKey(newAccountPublicKey)
@@ -181,12 +169,15 @@ export async function createHederaAccountWithNetwork(
       );
     }
 
+    const evmAddress = `0x${newAccountPublicKey.toEvmAddress()}`;
+
     client.close();
 
     return {
       accountId: newAccountId.toString(),
       publicKey: newAccountPublicKey.toString(),
-      privateKey: newAccountPrivateKey.toString(),
+      privateKey: `0x${newAccountPrivateKey.toStringRaw()}`,
+      evmAddress,
     };
   } catch (error) {
     if (client) {
@@ -198,10 +189,45 @@ export async function createHederaAccountWithNetwork(
     }
 
     throw new HederaAccountError(
-      `Error creating account: ${
-        error instanceof Error ? error.message : 'Unknown error'
-      }`,
+      `Error creating account: ${error instanceof Error ? error.message : 'Unknown error'}`,
       'UNKNOWN_ERROR',
     );
   }
+}
+
+// Only run as standalone script if executed directly with Node.js/tsx
+if (typeof require !== 'undefined' && require.main === module) {
+  // Load dotenv for standalone execution
+  require('dotenv').config({ path: '.env.local' });
+
+  createHederaAccount()
+    .then((result) => {
+      console.log('\nHedera account created successfully!');
+      console.log('Account ID:', result.accountId);
+      console.log('Public Key:', result.publicKey);
+      console.log('Private Key:', result.privateKey);
+      console.log('EVM Address:', result.evmAddress);
+
+      // Optional: Query balance from Mirror Node
+      const mirrorNodeUrl = `https://testnet.mirrornode.hedera.com/api/v1/balances?account.id=${result.accountId}`;
+
+      setTimeout(async () => {
+        try {
+          const response = await fetch(mirrorNodeUrl);
+          const data = await response.json();
+
+          if (data.balances && data.balances.length > 0) {
+            const balanceInTinybars = data.balances[0].balance;
+            const balanceInHbar = balanceInTinybars / 100000000;
+            console.log(`\nAccount balance: ${balanceInHbar} ℏ`);
+          }
+        } catch (error) {
+          console.log('Could not fetch balance from Mirror Node');
+        }
+      }, 6000);
+    })
+    .catch((error) => {
+      console.error('Error creating Hedera account:', error);
+      process.exit(1);
+    });
 }
