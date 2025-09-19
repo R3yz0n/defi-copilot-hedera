@@ -6,6 +6,8 @@ import { systemPrompt, type RequestHints } from '@/lib/ai/prompts';
 import { myProvider } from '@/lib/ai/providers';
 import { createDocument } from '@/lib/ai/tools/create-document';
 import { createToken } from '@/lib/ai/tools/create-token';
+import { addLiquidity } from '@/lib/ai/tools/add-liquidity';
+import { swapTokens } from '@/lib/ai/tools/swap-tokens';
 import { getWalletBalance } from '@/lib/ai/tools/get-wallet-balance';
 import { getWeather } from '@/lib/ai/tools/get-weather';
 import { requestSuggestions } from '@/lib/ai/tools/request-suggestions';
@@ -187,6 +189,8 @@ export async function POST(request: Request) {
                   'getWeather',
                   'getWalletBalance',
                   'createToken',
+                  'addLiquidity',
+                  'swapTokens',
                   'getTokenBalances',
                   'tokenSwap',
                   'createDocument',
@@ -198,6 +202,8 @@ export async function POST(request: Request) {
             getWeather,
             getWalletBalance,
             createToken,
+            addLiquidity,
+            swapTokens,
             getTokenBalances,
             tokenSwap,
             createDocument: createDocument({ session, dataStream }),

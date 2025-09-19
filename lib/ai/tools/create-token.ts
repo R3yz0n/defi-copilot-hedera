@@ -25,18 +25,11 @@ export const createToken = tool({
       console.log('Initial Supply:', initialSupply);
       console.log('Deployer Address:', deployerAddress);
 
-      // Return a message indicating the user should use the frontend form
+      // Return the embedded form configuration
       return {
-        success: false,
+        success: true,
         requiresFrontend: true,
-        message: `To create your token "${name}" (${symbol}), please use the token creation form. I'll guide you through the process:
-
-1. **Token Name**: ${name}
-2. **Token Symbol**: ${symbol}
-3. **Initial Supply**: ${initialSupply} tokens
-4. **Deployer**: ${deployerAddress}
-
-Please navigate to the token creation page or use the frontend form to complete the deployment. The form will handle wallet connection and transaction signing automatically.`,
+        message: `I've prepared your token creation form with the following configuration:`,
         tokenConfig: {
           name,
           symbol,

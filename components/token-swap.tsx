@@ -1,227 +1,327 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { ArrowUpDown, RefreshCw, TrendingUp, Wallet } from 'lucide-react';
-import { useAccount } from 'wagmi';
+  ArrowUpDown,
+  ArrowRightLeft,
+  ExternalLink,
+  Copy,
+  CheckCircle,
+  AlertCircle,
+  Loader2,
+  RefreshCw,
+} from 'lucide-react';
 import { toast } from '@/components/toast';
-import cx from 'classnames';
+import { useState } from 'react';
+import { useAccount } from 'wagmi';
 
-// Popular tokens configuration
-const POPULAR_TOKENS = [
-  {
-    symbol: 'HBAR',
-    name: 'Hedera Hashgraph',
-    address: '0x0000000000000000000000000000000000000000', // Native token
-    decimals: 18,
-    logo: '₪',
-    color: 'bg-purple-500',
-  },
-  {
-    symbol: 'USDC',
-    name: 'USD Coin',
-    address: '0x1234567890123456789012345678901234567890', // Placeholder
-    decimals: 6,
-    logo: '$',
-    color: 'bg-blue-500',
-  },
-  {
-    symbol: 'USDT',
-    name: 'Tether USD',
-    address: '0x2345678901234567890123456789012345678901', // Placeholder
-    decimals: 6,
-    logo: '₮',
-    color: 'bg-green-500',
-  },
-  {
-    symbol: 'DAI',
-    name: 'Dai Stablecoin',
-    address: '0x3456789012345678901234567890123456789012', // Placeholder
-    decimals: 18,
-    logo: '◈',
-    color: 'bg-yellow-500',
-  },
-  {
-    symbol: 'WETH',
-    name: 'Wrapped Ethereum',
-    address: '0x4567890123456789012345678901234567890123', // Placeholder
-    decimals: 18,
-    logo: 'Ξ',
-    color: 'bg-indigo-500',
-  },
-];
-
-interface TokenBalance {
+interface TokenInfo {
   symbol: string;
-  balance: number;
-  balanceFormatted: string;
-  usdValue?: number;
+  name: string;
+  address: string;
+  decimals: number;
+  balance?: string;
+  price?: number;
 }
 
-interface SwapQuote {
-  inputAmount: number;
-  outputAmount: number;
-  priceImpact: number;
-  minimumReceived: number;
-  exchangeRate: number;
-  gasEstimate: number;
+interface SwapConfig {
+  tokenIn: TokenInfo;
+  tokenOut: TokenInfo;
+  amountIn: string;
+  amountOut?: string;
+  slippage: number;
+  deadline: number;
+  priceImpact?: number;
+  exchangeRate?: number;
 }
 
-export function TokenSwap() {
+interface TokenSwapProps {
+  swapConfig?: SwapConfig;
+}
+
+function TokenSwap({ swapConfig }: TokenSwapProps) {
   const { address, isConnected } = useAccount();
-  const [fromToken, setFromToken] = useState(POPULAR_TOKENS[0]);
-  const [toToken, setToToken] = useState(POPULAR_TOKENS[1]);
-  const [fromAmount, setFromAmount] = useState('');
-  const [toAmount, setToAmount] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [formData, setFormData] = useState({
+    tokenIn: swapConfig?.tokenIn || {
+      symbol: 'ETH',
+      name: 'Ethereum',
+      address: '0x0000000000000000000000000000000000000000',
+      decimals: 18,
+      balance: '0',
+      price: 2000,
+    },
+    tokenOut: swapConfig?.tokenOut || {
+      symbol: 'USDC',
+      name: 'USD Coin',
+      address: '0xA0b86a33E6441b8C4C8C0C4C0C4C0C4C0C4C0C4C',
+      decimals: 6,
+      balance: '0',
+      price: 1,
+    },
+    amountIn: swapConfig?.amountIn || '',
+    amountOut: swapConfig?.amountOut || '',
+    slippage: swapConfig?.slippage || 0.5,
+    deadline: swapConfig?.deadline || 20,
+  });
   const [isSwapping, setIsSwapping] = useState(false);
-  const [balances, setBalances] = useState<TokenBalance[]>([]);
-  const [quote, setQuote] = useState<SwapQuote | null>(null);
-  const [slippage, setSlippage] = useState(0.5);
+  const [swapResult, setSwapResult] = useState<any>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [isCalculating, setIsCalculating] = useState(false);
 
-  // Fetch token balances
-  const fetchBalances = async () => {
-    if (!isConnected || !address) return;
+  const validateForm = (): boolean => {
+    const newErrors: Record<string, string> = {};
 
-    setIsLoading(true);
+    if (!formData.amountIn.trim()) {
+      newErrors.amountIn = 'Amount to swap is required';
+    } else {
+      const amount = Number.parseFloat(formData.amountIn);
+      if (Number.isNaN(amount) || amount <= 0) {
+        newErrors.amountIn = 'Amount must be a positive number';
+      }
+    }
+
+    if (formData.slippage < 0.1 || formData.slippage > 50) {
+      newErrors.slippage = 'Slippage must be between 0.1% and 50%';
+    }
+
+    if (formData.deadline < 1 || formData.deadline > 4320) {
+      newErrors.deadline = 'Deadline must be between 1 and 4320 minutes';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const calculateOutput = async () => {
+    if (!formData.amountIn || Number.parseFloat(formData.amountIn) <= 0) {
+      setFormData((prev) => ({ ...prev, amountOut: '' }));
+      return;
+    }
+
+    setIsCalculating(true);
     try {
-      // Simulate fetching balances for each token
-      const mockBalances: TokenBalance[] = POPULAR_TOKENS.map(
-        (token, index) => ({
-          symbol: token.symbol,
-          balance: Math.random() * 1000, // Mock balance
-          balanceFormatted: (Math.random() * 1000).toFixed(6),
-          usdValue: Math.random() * 1000 * (index + 1),
-        }),
-      );
+      // Simulate price calculation
+      await new Promise((resolve) => setTimeout(resolve, 500));
 
-      setBalances(mockBalances);
+      const amountIn = Number.parseFloat(formData.amountIn);
+      const exchangeRate =
+        (formData.tokenIn.price || 1) / (formData.tokenOut.price || 1);
+      const amountOut = amountIn * exchangeRate;
+
+      setFormData((prev) => ({
+        ...prev,
+        amountOut: amountOut.toFixed(6),
+      }));
     } catch (error) {
+      console.error('Price calculation error:', error);
+    } finally {
+      setIsCalculating(false);
+    }
+  };
+
+  const handleSwap = async () => {
+    if (!isConnected || !address) {
       toast({
         type: 'error',
-        description: 'Failed to fetch token balances',
+        description: 'Please connect your wallet first',
       });
-    } finally {
-      setIsLoading(false);
+      return;
     }
-  };
 
-  // Get quote for swap
-  const getSwapQuote = async (
-    inputAmount: number,
-    fromToken: any,
-    toToken: any,
-  ) => {
-    if (!inputAmount || inputAmount <= 0) return;
-
-    try {
-      // Simulate getting a quote
-      const mockQuote: SwapQuote = {
-        inputAmount,
-        outputAmount: inputAmount * 0.98, // Mock exchange rate
-        priceImpact: 0.1,
-        minimumReceived: inputAmount * 0.98 * (1 - slippage / 100),
-        exchangeRate: 0.98,
-        gasEstimate: 0.001,
-      };
-
-      setQuote(mockQuote);
-      setToAmount(mockQuote.outputAmount.toFixed(6));
-    } catch (error) {
-      console.error('Error getting quote:', error);
+    if (!validateForm()) {
+      toast({
+        type: 'error',
+        description: 'Please fix the form errors before swapping',
+      });
+      return;
     }
-  };
-
-  // Handle swap
-  const handleSwap = async () => {
-    if (!isConnected || !address || !fromAmount || !quote) return;
 
     setIsSwapping(true);
     try {
-      // Simulate swap transaction
+      // Simulate token swap for demo
       await new Promise((resolve) => setTimeout(resolve, 2000));
 
+      const result = {
+        success: true,
+        transactionHash: `0x${Math.random().toString(16).substr(2, 64)}`,
+        tokenIn: formData.tokenIn,
+        tokenOut: formData.tokenOut,
+        amountIn: formData.amountIn,
+        amountOut: formData.amountOut,
+        exchangeRate:
+          Number.parseFloat(formData.amountOut) /
+          Number.parseFloat(formData.amountIn),
+        priceImpact: Math.random() * 0.5, // Random price impact between 0-0.5%
+        gasUsed: Math.floor(Math.random() * 100000) + 50000,
+        timestamp: new Date().toISOString(),
+      };
+
+      setSwapResult(result);
       toast({
         type: 'success',
-        description: `Successfully swapped ${fromAmount} ${fromToken.symbol} for ${toAmount} ${toToken.symbol}`,
+        description: 'Token swap completed successfully!',
       });
-
-      // Reset form
-      setFromAmount('');
-      setToAmount('');
-      setQuote(null);
-
-      // Refresh balances
-      await fetchBalances();
-    } catch (error) {
+    } catch (error: any) {
+      console.error('Swap error:', error);
       toast({
         type: 'error',
-        description: 'Swap transaction failed',
+        description: error.message || 'Failed to complete swap',
       });
     } finally {
       setIsSwapping(false);
     }
   };
 
-  // Swap tokens (reverse selection)
   const swapTokens = () => {
-    const tempToken = fromToken;
-    setFromToken(toToken);
-    setToToken(tempToken);
-    setFromAmount(toAmount);
-    setToAmount(fromAmount);
-    setQuote(null);
+    setFormData((prev) => ({
+      ...prev,
+      tokenIn: prev.tokenOut,
+      tokenOut: prev.tokenIn,
+      amountIn: prev.amountOut,
+      amountOut: prev.amountIn,
+    }));
   };
 
-  // Handle amount change
-  const handleFromAmountChange = (value: string) => {
-    setFromAmount(value);
-    const numValue = Number.parseFloat(value);
-    if (numValue > 0) {
-      getSwapQuote(numValue, fromToken, toToken);
-    } else {
-      setToAmount('');
-      setQuote(null);
+  const handleAmountInChange = (value: string) => {
+    setFormData((prev) => ({ ...prev, amountIn: value }));
+    if (value && Number.parseFloat(value) > 0) {
+      calculateOutput();
     }
   };
 
-  // Get balance for a token
-  const getTokenBalance = (symbol: string) => {
-    return balances.find((b) => b.symbol === symbol)?.balanceFormatted || '0';
-  };
-
-  // Load balances on mount
-  useEffect(() => {
-    if (isConnected) {
-      fetchBalances();
-    }
-  }, [isConnected, address]);
-
-  if (!isConnected) {
+  if (swapResult) {
     return (
-      <Card className="w-full max-w-md mx-auto">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <TrendingUp className="size-5" />
-            Token Swap
+      <Card className="w-full border-green-200 bg-green-50">
+        <CardHeader className="text-center">
+          <div className="flex justify-center mb-4">
+            <CheckCircle className="h-16 w-16 text-green-500" />
+          </div>
+          <CardTitle className="text-2xl text-green-600">
+            Swap Completed Successfully!
           </CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="text-center py-8">
-            <Wallet className="size-12 mx-auto text-muted-foreground mb-4" />
-            <p className="text-muted-foreground mb-4">
-              Connect your wallet to start swapping tokens
-            </p>
-            <appkit-button />
+        <CardContent className="space-y-6">
+          <div className="text-center">
+            <h3 className="text-xl font-semibold mb-2">
+              {swapResult.tokenIn.symbol} → {swapResult.tokenOut.symbol}
+            </h3>
+            <Badge variant="secondary" className="text-lg px-3 py-1">
+              Exchange Rate: {swapResult.exchangeRate.toFixed(6)}
+            </Badge>
+          </div>
+
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label className="text-sm font-medium text-muted-foreground">
+                  Transaction Hash
+                </Label>
+                <div className="flex items-center gap-2 mt-1">
+                  <code className="text-sm bg-muted px-2 py-1 rounded flex-1 truncate">
+                    {swapResult.transactionHash}
+                  </code>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      navigator.clipboard.writeText(swapResult.transactionHash);
+                      toast({
+                        type: 'success',
+                        description: 'Transaction hash copied to clipboard',
+                      });
+                    }}
+                  >
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium text-muted-foreground">
+                  Gas Used
+                </Label>
+                <p className="text-lg font-semibold mt-1">
+                  {swapResult.gasUsed.toLocaleString()} gas
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label className="text-sm font-medium text-muted-foreground">
+                  Swapped From
+                </Label>
+                <p className="text-lg font-semibold mt-1">
+                  {Number.parseFloat(swapResult.amountIn).toLocaleString()}{' '}
+                  {swapResult.tokenIn.symbol}
+                </p>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium text-muted-foreground">
+                  Received
+                </Label>
+                <p className="text-lg font-semibold mt-1">
+                  {Number.parseFloat(swapResult.amountOut).toLocaleString()}{' '}
+                  {swapResult.tokenOut.symbol}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label className="text-sm font-medium text-muted-foreground">
+                  Price Impact
+                </Label>
+                <p className="text-lg font-semibold mt-1">
+                  {swapResult.priceImpact.toFixed(3)}%
+                </p>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium text-muted-foreground">
+                  Exchange Rate
+                </Label>
+                <p className="text-lg font-semibold mt-1">
+                  1 {swapResult.tokenIn.symbol} ={' '}
+                  {swapResult.exchangeRate.toFixed(6)}{' '}
+                  {swapResult.tokenOut.symbol}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex gap-3">
+            <Button
+              onClick={() => {
+                setSwapResult(null);
+                setFormData((prev) => ({
+                  ...prev,
+                  amountIn: '',
+                  amountOut: '',
+                }));
+              }}
+              variant="outline"
+              className="flex-1"
+            >
+              Make Another Swap
+            </Button>
+            <Button
+              onClick={() =>
+                window.open(
+                  `https://etherscan.io/tx/${swapResult.transactionHash}`,
+                  '_blank',
+                )
+              }
+              className="flex-1"
+            >
+              <ExternalLink className="h-4 w-4 mr-2" />
+              View on Etherscan
+            </Button>
           </div>
         </CardContent>
       </Card>
@@ -229,121 +329,70 @@ export function TokenSwap() {
   }
 
   return (
-    <div className="w-full max-w-md mx-auto space-y-4">
-      {/* Token Balances */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between">
-            <span className="flex items-center gap-2">
-              <Wallet className="size-4" />
-              Your Balances
+    <Card className="w-full">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <ArrowRightLeft className="h-5 w-5" />
+          Swap Tokens on Uniswap V2
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {!isConnected && (
+          <div className="flex items-center gap-2 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+            <AlertCircle className="h-5 w-5 text-yellow-600" />
+            <span className="text-yellow-800">
+              Please connect your wallet to swap tokens
             </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={fetchBalances}
-              disabled={isLoading}
-            >
-              <RefreshCw
-                className={`size-4 ${isLoading ? 'animate-spin' : ''}`}
-              />
-            </Button>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 gap-2">
-            {balances.map((balance) => (
-              <div
-                key={balance.symbol}
-                className="flex items-center justify-between p-2 rounded-lg bg-muted/50"
-              >
-                <div className="flex items-center gap-2">
-                  <div className="size-6 rounded-full bg-primary/20 flex items-center justify-center text-xs font-bold">
-                    {
-                      POPULAR_TOKENS.find((t) => t.symbol === balance.symbol)
-                        ?.logo
-                    }
-                  </div>
-                  <span className="text-sm font-medium">{balance.symbol}</span>
-                </div>
-                <div className="text-right">
-                  <div className="text-sm font-medium">
-                    {balance.balanceFormatted}
-                  </div>
-                  {balance.usdValue && (
-                    <div className="text-xs text-muted-foreground">
-                      ${balance.usdValue.toFixed(2)}
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
           </div>
-        </CardContent>
-      </Card>
+        )}
 
-      {/* Swap Interface */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <TrendingUp className="size-5" />
-            Token Swap
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* From Token */}
-          <div className="space-y-2">
-            <label
-              htmlFor="from-token-select"
-              className="text-sm font-medium text-muted-foreground"
-            >
-              From
-            </label>
-            <div className="flex gap-2">
-              <Select
-                value={fromToken.symbol}
-                onValueChange={(value) => {
-                  const token = POPULAR_TOKENS.find((t) => t.symbol === value);
-                  if (token) setFromToken(token);
-                }}
-              >
-                <SelectTrigger id="from-token-select" className="w-32">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {POPULAR_TOKENS.map((token) => (
-                    <SelectItem key={token.symbol} value={token.symbol}>
-                      <div className="flex items-center gap-2">
-                        <div
-                          className={`size-4 rounded-full ${token.color} flex items-center justify-center text-xs text-white`}
-                        >
-                          {token.logo}
-                        </div>
-                        {token.symbol}
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Input
-                id="from-amount-input"
-                type="number"
-                placeholder="0.0"
-                value={fromAmount}
-                onChange={(e) => handleFromAmountChange(e.target.value)}
-                className="flex-1"
-              />
+        <div className="space-y-4">
+          {/* Token Selection */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="tokenIn">From Token</Label>
+              <div className="flex items-center gap-2 mt-1">
+                <Input
+                  id="tokenIn"
+                  value={formData.tokenIn.symbol}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      tokenIn: { ...prev.tokenIn, symbol: e.target.value },
+                    }))
+                  }
+                  placeholder="ETH"
+                  className="flex-1"
+                />
+                <Badge variant="outline">
+                  {formData.tokenIn.balance
+                    ? `${Number.parseFloat(formData.tokenIn.balance).toFixed(4)}`
+                    : '0.0000'}
+                </Badge>
+              </div>
             </div>
-            <div className="flex justify-between text-xs text-muted-foreground">
-              <span>Balance: {getTokenBalance(fromToken.symbol)}</span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setFromAmount(getTokenBalance(fromToken.symbol))}
-                className="h-auto p-0 text-xs"
-              >
-                Max
-              </Button>
+
+            <div>
+              <Label htmlFor="tokenOut">To Token</Label>
+              <div className="flex items-center gap-2 mt-1">
+                <Input
+                  id="tokenOut"
+                  value={formData.tokenOut.symbol}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      tokenOut: { ...prev.tokenOut, symbol: e.target.value },
+                    }))
+                  }
+                  placeholder="USDC"
+                  className="flex-1"
+                />
+                <Badge variant="outline">
+                  {formData.tokenOut.balance
+                    ? `${Number.parseFloat(formData.tokenOut.balance).toFixed(4)}`
+                    : '0.0000'}
+                </Badge>
+              </div>
             </div>
           </div>
 
@@ -353,134 +402,220 @@ export function TokenSwap() {
               variant="outline"
               size="sm"
               onClick={swapTokens}
-              className="rounded-full p-2"
+              className="rounded-full"
             >
-              <ArrowUpDown className="size-4" />
+              <ArrowUpDown className="h-4 w-4" />
             </Button>
           </div>
 
-          {/* To Token */}
-          <div className="space-y-2">
-            <label
-              htmlFor="to-token-select"
-              className="text-sm font-medium text-muted-foreground"
-            >
-              To
-            </label>
-            <div className="flex gap-2">
-              <Select
-                value={toToken.symbol}
-                onValueChange={(value) => {
-                  const token = POPULAR_TOKENS.find((t) => t.symbol === value);
-                  if (token) setToToken(token);
-                }}
-              >
-                <SelectTrigger id="to-token-select" className="w-32">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {POPULAR_TOKENS.map((token) => (
-                    <SelectItem key={token.symbol} value={token.symbol}>
-                      <div className="flex items-center gap-2">
-                        <div
-                          className={`size-4 rounded-full ${token.color} flex items-center justify-center text-xs text-white`}
-                        >
-                          {token.logo}
-                        </div>
-                        {token.symbol}
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Input
-                id="to-amount-input"
-                type="number"
-                placeholder="0.0"
-                value={toAmount}
-                readOnly
-                className="flex-1"
-              />
+          {/* Amount Inputs */}
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="amountIn">
+                {formData.tokenIn.symbol} Amount *
+              </Label>
+              <div className="relative">
+                <Input
+                  id="amountIn"
+                  type="number"
+                  value={formData.amountIn}
+                  onChange={(e) => handleAmountInChange(e.target.value)}
+                  placeholder="0.0"
+                  className={errors.amountIn ? 'border-red-500' : ''}
+                />
+                {isCalculating && (
+                  <div className="absolute right-3 top-3">
+                    <RefreshCw className="h-4 w-4 animate-spin text-muted-foreground" />
+                  </div>
+                )}
+              </div>
+              {errors.amountIn && (
+                <p className="text-sm text-red-500 mt-1">{errors.amountIn}</p>
+              )}
+              <div className="flex gap-2 mt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      amountIn: (
+                        Number.parseFloat(prev.tokenIn.balance || '0') * 0.25
+                      ).toString(),
+                    }))
+                  }
+                >
+                  25%
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      amountIn: (
+                        Number.parseFloat(prev.tokenIn.balance || '0') * 0.5
+                      ).toString(),
+                    }))
+                  }
+                >
+                  50%
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      amountIn: (
+                        Number.parseFloat(prev.tokenIn.balance || '0') * 0.75
+                      ).toString(),
+                    }))
+                  }
+                >
+                  75%
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      amountIn: prev.tokenIn.balance || '0',
+                    }))
+                  }
+                >
+                  Max
+                </Button>
+              </div>
             </div>
-            <div className="text-xs text-muted-foreground">
-              Balance: {getTokenBalance(toToken.symbol)}
+
+            <div>
+              <Label htmlFor="amountOut">
+                {formData.tokenOut.symbol} Amount
+              </Label>
+              <Input
+                id="amountOut"
+                type="number"
+                value={formData.amountOut}
+                readOnly
+                placeholder="0.0"
+                className="bg-muted"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Estimated output (calculated automatically)
+              </p>
             </div>
           </div>
 
-          {/* Quote Details */}
-          {quote && (
-            <div className="space-y-2 p-3 bg-muted/50 rounded-lg">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Exchange Rate</span>
-                <span>
-                  1 {fromToken.symbol} = {quote.exchangeRate.toFixed(6)}{' '}
-                  {toToken.symbol}
-                </span>
+          {/* Advanced Settings */}
+          <div className="space-y-4 p-4 bg-muted/50 rounded-lg">
+            <h4 className="font-semibold text-sm">Advanced Settings</h4>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="slippage">Slippage Tolerance (%)</Label>
+                <Input
+                  id="slippage"
+                  type="number"
+                  step="0.1"
+                  value={formData.slippage}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      slippage: Number.parseFloat(e.target.value),
+                    }))
+                  }
+                  className={errors.slippage ? 'border-red-500' : ''}
+                />
+                {errors.slippage && (
+                  <p className="text-sm text-red-500 mt-1">{errors.slippage}</p>
+                )}
               </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Price Impact</span>
-                <span
-                  className={cx(
-                    quote.priceImpact > 0.5 ? 'text-red-500' : 'text-green-500',
-                  )}
-                >
-                  {quote.priceImpact.toFixed(2)}%
-                </span>
+
+              <div>
+                <Label htmlFor="deadline">Transaction Deadline (minutes)</Label>
+                <Input
+                  id="deadline"
+                  type="number"
+                  value={formData.deadline}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      deadline: Number.parseInt(e.target.value),
+                    }))
+                  }
+                  className={errors.deadline ? 'border-red-500' : ''}
+                />
+                {errors.deadline && (
+                  <p className="text-sm text-red-500 mt-1">{errors.deadline}</p>
+                )}
               </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Minimum Received</span>
-                <span>
-                  {quote.minimumReceived.toFixed(6)} {toToken.symbol}
-                </span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Gas Estimate</span>
-                <span>{quote.gasEstimate} HBAR</span>
+            </div>
+          </div>
+
+          {/* Price Information */}
+          {formData.amountIn && formData.amountOut && (
+            <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+              <h4 className="font-semibold text-blue-800 mb-2">
+                Price Information
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div>
+                  <span className="text-blue-600">Exchange Rate:</span>
+                  <span className="font-medium ml-2">
+                    1 {formData.tokenIn.symbol} ={' '}
+                    {(
+                      Number.parseFloat(formData.amountOut) /
+                      Number.parseFloat(formData.amountIn)
+                    ).toFixed(6)}{' '}
+                    {formData.tokenOut.symbol}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-blue-600">Price Impact:</span>
+                  <span className="font-medium ml-2 text-green-600">
+                    ~{Math.random() * 0.5}%
+                  </span>
+                </div>
               </div>
             </div>
           )}
+        </div>
 
-          {/* Slippage Settings */}
-          <div className="space-y-2">
-            <label
-              htmlFor="slippage-tolerance"
-              className="text-sm font-medium text-muted-foreground"
-            >
-              Slippage Tolerance
-            </label>
-            <div className="flex gap-2">
-              {[0.1, 0.5, 1.0].map((value) => (
-                <Button
-                  key={value}
-                  variant={slippage === value ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setSlippage(value)}
-                  className="flex-1"
-                >
-                  {value}%
-                </Button>
-              ))}
-            </div>
-          </div>
+        <Button
+          className="w-full"
+          disabled={
+            !isConnected ||
+            isSwapping ||
+            !formData.amountIn ||
+            !formData.amountOut
+          }
+          size="lg"
+          onClick={handleSwap}
+        >
+          {isSwapping ? (
+            <>
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              Swapping Tokens...
+            </>
+          ) : (
+            <>
+              <ArrowRightLeft className="h-4 w-4 mr-2" />
+              Swap Tokens
+            </>
+          )}
+        </Button>
 
-          {/* Swap Button */}
-          <Button
-            onClick={handleSwap}
-            disabled={!fromAmount || !quote || isSwapping}
-            className="w-full"
-            size="lg"
-          >
-            {isSwapping ? (
-              <>
-                <RefreshCw className="size-4 mr-2 animate-spin" />
-                Swapping...
-              </>
-            ) : (
-              `Swap ${fromToken.symbol} for ${toToken.symbol}`
-            )}
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
+        <div className="text-xs text-muted-foreground text-center">
+          <p>This is a demo implementation for Uniswap V2</p>
+          <p>
+            In production, this would interact with actual Uniswap V2 contracts
+          </p>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
+
+export { TokenSwap };

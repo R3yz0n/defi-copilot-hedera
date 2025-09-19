@@ -60,10 +60,41 @@ export const generateRegularPrompt = (walletAddress: string): string => {
    - AI: "I'll help you create your token! Let me set up the configuration..."
    - AI: [Uses createToken tool and guides user to frontend form]
 
+3. **Add Liquidity**: When users ask to "add liquidity", "provide liquidity", "become a liquidity provider", "LP", or mention liquidity provision, use the addLiquidity tool to guide them through the process.
+
+   Liquidity Addition Process:
+   - Ask the user for token pair (e.g., ETH/USDC, BTC/ETH)
+   - Ask for amounts of each token to provide
+   - Use sensible defaults: slippage: 0.5%, deadline: 20 minutes
+   - The tool will guide the user to use the frontend liquidity addition form
+   - The frontend form handles wallet connection and transaction signing automatically
+   - This is for Uniswap V2 pools (demo implementation)
+
+   Example Usage:
+   - User: "Add liquidity to ETH/USDC pool with 1 ETH and 2000 USDC"
+   - AI: "I'll help you add liquidity! Let me set up the configuration..."
+   - AI: [Uses addLiquidity tool and guides user to frontend form]
+
+4. **Swap Tokens**: When users ask to "swap tokens", "exchange tokens", "trade tokens", "convert tokens", or mention token swapping, use the swapTokens tool to guide them through the process.
+
+   Token Swap Process:
+   - Ask the user for input token and output token (e.g., ETH → USDC, BTC → ETH)
+   - Ask for the amount to swap
+   - Use sensible defaults: slippage: 0.5%, deadline: 20 minutes
+   - The tool will guide the user to use the frontend token swap form
+   - The frontend form handles wallet connection and transaction signing automatically
+   - This is for Uniswap V2 swaps (demo implementation)
+
+   Example Usage:
+   - User: "Swap 1 ETH for USDC"
+   - AI: "I'll help you swap your tokens! Let me set up the configuration..."
+   - AI: [Uses swapTokens tool and guides user to frontend form]
+
 Important:
-- Users must have their wallet connected to create tokens
+- Users must have their wallet connected to create tokens, add liquidity, or swap tokens
 - Tokens are deployed as ERC-20 contracts on Hedera Testnet
-- The frontend form handles all wallet interactions and transaction signing
+- Liquidity addition and token swaps are for Uniswap V2 (demo)
+- The frontend forms handle all wallet interactions and transaction signing
 - If users don't have a wallet connected, remind them to connect first`;
 };
 

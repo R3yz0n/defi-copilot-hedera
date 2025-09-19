@@ -17,8 +17,10 @@ import {
 import { MessageActions } from './message-actions';
 import { PreviewAttachment } from './preview-attachment';
 import { Weather } from './weather';
-import { WalletBalance } from './wallet-balance';
-import { SwapResult } from './swap-result';
+import { WalletBalanceDisplay } from './wallet-balance-display';
+import { SwapResult, TokenSwapResult } from './swap-result';
+import { TokenCreationResult } from './token-creation-result';
+import { LiquidityResult } from './liquidity-result';
 import equal from 'fast-deep-equal';
 import { cn, sanitizeText } from '@/lib/utils';
 import { Button } from './ui/button';
@@ -209,7 +211,125 @@ const PurePreviewMessage = ({
                       )}
                       {state === 'output-available' && (
                         <ToolOutput
-                          output={<WalletBalance walletBalance={part.output} />}
+                          output={
+                            'error' in part.output ? (
+                              <div className="p-2 text-red-500 rounded border">
+                                Error: {String(part.output.error)}
+                              </div>
+                            ) : (
+                              <WalletBalanceDisplay
+                                walletAddress={part.output.walletAddress}
+                                balances={part.output.balances}
+                                portfolioSummary={part.output.portfolioSummary}
+                                error={part.output.error}
+                              />
+                            )
+                          }
+                          errorText={undefined}
+                        />
+                      )}
+                    </ToolContent>
+                  </Tool>
+                );
+              }
+
+              if (type === 'tool-createToken') {
+                const { toolCallId, state } = part;
+
+                return (
+                  <Tool key={toolCallId} defaultOpen={true}>
+                    <ToolHeader type="tool-createToken" state={state} />
+                    <ToolContent>
+                      {state === 'input-available' && (
+                        <ToolInput input={part.input} />
+                      )}
+                      {state === 'output-available' && (
+                        <ToolOutput
+                          output={
+                            'error' in part.output ? (
+                              <div className="p-2 text-red-500 rounded border">
+                                Error: {String(part.output.error)}
+                              </div>
+                            ) : (
+                              <TokenCreationResult
+                                success={part.output.success}
+                                requiresFrontend={part.output.requiresFrontend}
+                                tokenConfig={part.output.tokenConfig}
+                                message={part.output.message}
+                                error={part.output.error}
+                              />
+                            )
+                          }
+                          errorText={undefined}
+                        />
+                      )}
+                    </ToolContent>
+                  </Tool>
+                );
+              }
+
+              if (type === 'tool-addLiquidity') {
+                const { toolCallId, state } = part;
+
+                return (
+                  <Tool key={toolCallId} defaultOpen={true}>
+                    <ToolHeader type="tool-addLiquidity" state={state} />
+                    <ToolContent>
+                      {state === 'input-available' && (
+                        <ToolInput input={part.input} />
+                      )}
+                      {state === 'output-available' && (
+                        <ToolOutput
+                          output={
+                            'error' in part.output ? (
+                              <div className="p-2 text-red-500 rounded border">
+                                Error: {String(part.output.error)}
+                              </div>
+                            ) : (
+                              <LiquidityResult
+                                success={part.output.success}
+                                requiresFrontend={part.output.requiresFrontend}
+                                liquidityConfig={part.output.liquidityConfig}
+                                message={part.output.message}
+                                error={part.output.error}
+                              />
+                            )
+                          }
+                          errorText={undefined}
+                        />
+                      )}
+                    </ToolContent>
+                  </Tool>
+                );
+              }
+
+              if (type === 'tool-swapTokens') {
+                const { toolCallId, state } = part;
+
+                return (
+                  <Tool key={toolCallId} defaultOpen={true}>
+                    <ToolHeader type="tool-swapTokens" state={state} />
+                    <ToolContent>
+                      {state === 'input-available' && (
+                        <ToolInput input={part.input} />
+                      )}
+                      {state === 'output-available' && (
+                        <ToolOutput
+                          output={
+                            'error' in part.output ? (
+                              <div className="p-2 text-red-500 rounded border">
+                                Error: {String(part.output.error)}
+                              </div>
+                            ) : (
+                              <TokenSwapResult
+                                success={part.output.success}
+                                requiresFrontend={part.output.requiresFrontend}
+                                swapConfig={part.output.swapConfig}
+                                message={part.output.message}
+                                error={part.output.error}
+                              />
+                            )
+                          }
                           errorText={undefined}
                         />
                       )}

@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import type { getWeather } from './ai/tools/get-weather';
 import type { getWalletBalance } from './ai/tools/get-wallet-balance';
+import type { createToken } from './ai/tools/create-token';
+import type { addLiquidity } from './ai/tools/add-liquidity';
+import type { swapTokens } from './ai/tools/swap-tokens';
+import type { getTokenBalances, tokenSwap } from './ai/tools/token-swap';
 import type { createDocument } from './ai/tools/create-document';
 import type { updateDocument } from './ai/tools/update-document';
 import type { requestSuggestions } from './ai/tools/request-suggestions';
@@ -19,6 +23,11 @@ export type MessageMetadata = z.infer<typeof messageMetadataSchema>;
 
 type weatherTool = InferUITool<typeof getWeather>;
 type walletBalanceTool = InferUITool<typeof getWalletBalance>;
+type createTokenTool = InferUITool<typeof createToken>;
+type addLiquidityTool = InferUITool<typeof addLiquidity>;
+type swapTokensTool = InferUITool<typeof swapTokens>;
+type getTokenBalancesTool = InferUITool<typeof getTokenBalances>;
+type tokenSwapTool = InferUITool<typeof tokenSwap>;
 type createDocumentTool = InferUITool<ReturnType<typeof createDocument>>;
 type updateDocumentTool = InferUITool<ReturnType<typeof updateDocument>>;
 type requestSuggestionsTool = InferUITool<
@@ -28,6 +37,11 @@ type requestSuggestionsTool = InferUITool<
 export type ChatTools = {
   getWeather: weatherTool;
   getWalletBalance: walletBalanceTool;
+  createToken: createTokenTool;
+  addLiquidity: addLiquidityTool;
+  swapTokens: swapTokensTool;
+  getTokenBalances: getTokenBalancesTool;
+  tokenSwap: tokenSwapTool;
   createDocument: createDocumentTool;
   updateDocument: updateDocumentTool;
   requestSuggestions: requestSuggestionsTool;
