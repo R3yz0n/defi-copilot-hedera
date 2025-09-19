@@ -5,6 +5,7 @@ import type { User } from 'next-auth';
 import { useRouter } from 'next/navigation';
 
 import { PlusIcon } from '@/components/icons';
+import { Coins } from 'lucide-react';
 import { SidebarHistory } from '@/components/sidebar-history';
 import { Button } from '@/components/ui/button';
 import {
@@ -59,6 +60,22 @@ export function AppSidebar({ user }: { user: User | undefined }) {
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent align="end">Token Swap</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    className="p-2 h-fit"
+                    onClick={() => {
+                      setOpenMobile(false);
+                      router.push('/create-token');
+                    }}
+                  >
+                    <Coins className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent align="end">Create Token</TooltipContent>
               </Tooltip>
               <Tooltip>
                 <TooltipTrigger asChild>

@@ -1,46 +1,63 @@
 import { tool } from 'ai';
 import { z } from 'zod';
-import { createPublicClient, http } from 'viem';
-import { hederaTestnet } from '@reown/appkit/networks';
+import { getWalletBalances, getPortfolioSummary } from './get-wallet-balances';
 
 export const getWalletBalance = tool({
-  description: 'Get the native token balance of a wallet address',
+  description:
+    'Get wallet balances from Hedera Testnet by default, or optionally from multiple blockchain networks (Hedera Testnet, Ethereum Sepolia, Base Sepolia). Returns token balances for native currencies and popular ERC-20 tokens.',
   inputSchema: z.object({
-    address: z.string().describe('The wallet address to check balance for'),
+    address: z
+      .string()
+      .describe(
+        'The wallet address to check balances for (must be a valid Ethereum address format)',
+      ),
+    chainIds: z
+      .array(z.number())
+      .optional()
+      .describe(
+        'Array of chain IDs to check balances on. If not provided, defaults to Hedera Testnet only (296)',
+      ),
+    hederaOnly: z
+      .boolean()
+      .optional()
+      .describe(
+        'If true, only fetch balances from Hedera Testnet (296). Defaults to true.',
+      ),
   }),
-  execute: async ({ address }) => {
+  execute: async ({ address, chainIds, hederaOnly }) => {
     try {
-      // Create a public client for Hedera testnet
-      const publicClient = createPublicClient({
-        chain: hederaTestnet,
-        transport: http(),
+      const balances = await getWalletBalances({
+        walletAddress: address,
+        chainIds,
+        hederaOnly,
       });
 
-      // Get the balance
-      const balance = await publicClient.getBalance({
-        address: address as `0x${string}`,
-      });
-
-      // Convert from wei to HBAR (Hedera uses 18 decimals)
-      const balanceInHBAR = Number(balance) / Math.pow(10, 18);
+      const portfolioSummary = getPortfolioSummary(balances);
 
       return {
-        address,
-        balance: balanceInHBAR,
-        balanceWei: balance.toString(),
-        currency: 'HBAR',
-        network: 'Hedera Testnet',
+        success: true,
+        walletAddress: address,
+        portfolioSummary,
+        balances: balances.map((chainBalance) => ({
+          chainId: chainBalance.chainId,
+          chainName: chainBalance.chainName,
+          address: chainBalance.address,
+          balances: chainBalance.balances.map((tokenBalance) => ({
+            symbol: tokenBalance.symbol,
+            name: tokenBalance.name,
+            balance: tokenBalance.formattedBalance,
+            address: tokenBalance.address,
+            isNative: tokenBalance.isNative,
+          })),
+        })),
         timestamp: new Date().toISOString(),
       };
-    } catch (error) {
-      console.error('Error fetching wallet balance:', error);
+    } catch (error: any) {
+      console.error('Error fetching wallet balances:', error);
       return {
-        address,
-        balance: 0,
-        balanceWei: '0',
-        currency: 'HBAR',
-        network: 'Hedera Testnet',
-        error: 'Failed to fetch balance',
+        success: false,
+        error: error.message || 'Failed to fetch wallet balances',
+        walletAddress: address,
         timestamp: new Date().toISOString(),
       };
     }

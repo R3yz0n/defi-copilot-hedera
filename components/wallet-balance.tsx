@@ -27,18 +27,49 @@ export function WalletBalance({
 }: {
   walletBalance?: WalletBalanceData;
 }) {
-  const formatBalance = (balance: number): string => {
+  // Ensure walletBalance has all required properties with fallbacks
+  const safeWalletBalance = {
+    address:
+      walletBalance?.address || '0x0000000000000000000000000000000000000000',
+    balance: walletBalance?.balance || 0,
+    balanceWei: walletBalance?.balanceWei || '0',
+    currency: walletBalance?.currency || 'Unknown',
+    network: walletBalance?.network || 'Unknown Network',
+    timestamp: walletBalance?.timestamp || new Date().toISOString(),
+    error: walletBalance?.error,
+  };
+  const formatBalance = (balance: number | undefined | null): string => {
+    // Handle undefined, null, or invalid balance
+    if (balance === undefined || balance === null || Number.isNaN(balance)) {
+      return '0';
+    }
+
     if (balance === 0) return '0';
     if (balance < 0.000001) return '< 0.000001';
     return balance.toFixed(6);
   };
 
-  const formatAddress = (address: string): string => {
+  const formatAddress = (address: string | undefined | null): string => {
+    // Handle undefined, null, or empty address
+    if (!address || typeof address !== 'string' || address.length < 10) {
+      return '0x0000...0000';
+    }
+
     return `${address.slice(0, 6)}...${address.slice(-4)}`;
   };
 
-  const formatTimestamp = (timestamp: string): string => {
-    return format(new Date(timestamp), 'MMM d, yyyy HH:mm');
+  const formatTimestamp = (timestamp: string | undefined | null): string => {
+    // Handle undefined, null, or invalid timestamp
+    if (!timestamp || typeof timestamp !== 'string') {
+      return 'Unknown time';
+    }
+
+    try {
+      return format(new Date(timestamp), 'MMM d, yyyy HH:mm');
+    } catch (error) {
+      console.error('Failed to format timestamp:', error);
+      return 'Invalid time';
+    }
   };
 
   return (
@@ -58,11 +89,13 @@ export function WalletBalance({
           </div>
           <div className="text-white">
             <div className="text-sm font-medium opacity-90">Wallet Balance</div>
-            <div className="text-xs opacity-75">{walletBalance.network}</div>
+            <div className="text-xs opacity-75">
+              {safeWalletBalance.network}
+            </div>
           </div>
         </div>
 
-        {walletBalance.error ? (
+        {safeWalletBalance.error ? (
           <div className="text-red-200 text-sm">⚠️ Error</div>
         ) : (
           <div className="text-green-200 text-sm">✓ Live</div>
@@ -73,14 +106,16 @@ export function WalletBalance({
       <div className="flex flex-col gap-2">
         <div className="text-white">
           <div className="text-3xl font-bold">
-            {walletBalance.error ? '--' : formatBalance(walletBalance.balance)}
+            {safeWalletBalance.error
+              ? '--'
+              : formatBalance(safeWalletBalance.balance)}
           </div>
-          <div className="text-lg opacity-90">{walletBalance.currency}</div>
+          <div className="text-lg opacity-90">{safeWalletBalance.currency}</div>
         </div>
 
-        {walletBalance.error && (
+        {safeWalletBalance.error && (
           <div className="text-red-200 text-sm bg-red-500/20 rounded-lg p-2">
-            {walletBalance.error}
+            {safeWalletBalance.error}
           </div>
         )}
       </div>
@@ -90,20 +125,20 @@ export function WalletBalance({
         <div className="flex justify-between">
           <span className="opacity-75">Address:</span>
           <span className="font-mono">
-            {formatAddress(walletBalance.address)}
+            {formatAddress(safeWalletBalance.address)}
           </span>
         </div>
 
         <div className="flex justify-between">
           <span className="opacity-75">Raw Balance:</span>
           <span className="font-mono text-xs">
-            {walletBalance.balanceWei} wei
+            {safeWalletBalance.balanceWei} wei
           </span>
         </div>
 
         <div className="flex justify-between">
           <span className="opacity-75">Last Updated:</span>
-          <span>{formatTimestamp(walletBalance.timestamp)}</span>
+          <span>{formatTimestamp(safeWalletBalance.timestamp)}</span>
         </div>
       </div>
 
