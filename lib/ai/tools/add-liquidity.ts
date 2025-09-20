@@ -1,7 +1,31 @@
 import { tool } from 'ai';
 import { z } from 'zod';
-import { generateMetaMaskInstructions } from '@/lib/metamask-liquidity';
+import {
+  generateMetaMaskInstructions,
+  checkMultipleTokenApprovals,
+  checkInfiniteApproval,
+  formatAllowance,
+} from '@/lib/metamask-liquidity';
 import { serializeBigInt } from '@/lib/utils';
+import { parseUnits } from 'viem';
+
+/**
+ * Convert human-readable amount to wei
+ */
+function convertToWei(amount: string, decimals: number): string {
+  try {
+    // Check if amount is already in wei format (no decimal point and large number)
+    if (!amount.includes('.') && amount.length > 10) {
+      return amount; // Already in wei
+    }
+
+    // Convert from human-readable format to wei
+    return parseUnits(amount, decimals).toString();
+  } catch (error) {
+    console.error('Error converting amount to wei:', error);
+    return amount; // Return original if conversion fails
+  }
+}
 
 export const addLiquidity = tool({
   description:
@@ -71,6 +95,80 @@ export const addLiquidity = tool({
       console.log('Provider Address:', deployerAddress);
       console.log('Network:', network);
 
+      // Get chain ID for the network
+      const chainId =
+        network === 'hedera-testnet'
+          ? 296
+          : network === 'ethereum'
+            ? 1
+            : network === 'base'
+              ? 8453
+              : 296;
+
+      const routerAddress = '0x4160D2F9ee257Ca085026AdE3644b696A302958a'; // Hedera Uniswap V2 Router
+
+      // Convert amounts to wei for approval checking
+      const amountAWei = convertToWei(amountA, tokenA.decimals);
+      const amountBWei = convertToWei(amountB, tokenB.decimals);
+
+      console.log('🔍 Checking token approvals...');
+      console.log('Amount A:', amountA, '->', amountAWei, 'wei');
+      console.log('Amount B:', amountB, '->', amountBWei, 'wei');
+
+      // Use the new multiple token approval checking system
+      const approvalResults = await checkMultipleTokenApprovals({
+        tokens: [
+          {
+            address: tokenA.address,
+            symbol: tokenA.symbol,
+            requiredAmount: amountAWei,
+          },
+          {
+            address: tokenB.address,
+            symbol: tokenB.symbol,
+            requiredAmount: amountBWei,
+          },
+        ],
+        ownerAddress: deployerAddress,
+        spenderAddress: routerAddress,
+        chainId,
+      });
+
+      const tokenAApproval = approvalResults[0];
+      const tokenBApproval = approvalResults[1];
+
+      console.log('Token A approval:', tokenAApproval);
+      console.log('Token B approval:', tokenBApproval);
+
+      // Check for infinite approvals
+      const [tokenAInfinite, tokenBInfinite] = await Promise.all([
+        checkInfiniteApproval({
+          tokenAddress: tokenA.address,
+          ownerAddress: deployerAddress,
+          spenderAddress: routerAddress,
+          chainId,
+        }),
+        checkInfiniteApproval({
+          tokenAddress: tokenB.address,
+          ownerAddress: deployerAddress,
+          spenderAddress: routerAddress,
+          chainId,
+        }),
+      ]);
+
+      // Format allowances for display
+      const tokenAFormatted = formatAllowance({
+        allowance: tokenAApproval.currentAllowance,
+        decimals: tokenA.decimals,
+        symbol: tokenA.symbol,
+      });
+
+      const tokenBFormatted = formatAllowance({
+        allowance: tokenBApproval.currentAllowance,
+        decimals: tokenB.decimals,
+        symbol: tokenB.symbol,
+      });
+
       // Generate MetaMask transaction instructions
       const instructions = generateMetaMaskInstructions({
         tokenA,
@@ -79,14 +177,91 @@ export const addLiquidity = tool({
         amountB,
         slippage,
         deadline,
-        routerAddress: '0x4160D2F9ee257Ca085026AdE3644b696A302958a', // Hedera Uniswap V2 Router
+        routerAddress,
         userAddress: deployerAddress,
         network,
       });
 
+      // Determine which steps are needed based on approval status
+      const neededSteps = [];
+      let stepNumber = 1;
+
+      if (!tokenAApproval.hasApproval) {
+        neededSteps.push({
+          step: stepNumber++,
+          title: 'Approve Token A',
+          description: `Approve ${tokenA.symbol} for Uniswap V2 Router`,
+          contractAddress: tokenA.address,
+          functionName: 'approve',
+          args: [routerAddress, amountAWei],
+          amount: `${formatAllowance({ allowance: amountAWei, decimals: tokenA.decimals, symbol: tokenA.symbol })}`,
+          status: 'pending',
+          currentAllowance: tokenAApproval.currentAllowance,
+        });
+      }
+
+      if (!tokenBApproval.hasApproval) {
+        neededSteps.push({
+          step: stepNumber++,
+          title: 'Approve Token B',
+          description: `Approve ${tokenB.symbol} for Uniswap V2 Router`,
+          contractAddress: tokenB.address,
+          functionName: 'approve',
+          args: [routerAddress, amountBWei],
+          amount: `${formatAllowance({ allowance: amountBWei, decimals: tokenB.decimals, symbol: tokenB.symbol })}`,
+          status: 'pending',
+          currentAllowance: tokenBApproval.currentAllowance,
+        });
+      }
+
+      // Add liquidity step (only if both tokens are approved)
+      const canAddLiquidity =
+        tokenAApproval.hasApproval && tokenBApproval.hasApproval;
+
+      if (canAddLiquidity) {
+        neededSteps.push({
+          step: stepNumber,
+          title: 'Add Liquidity',
+          description: `Add liquidity to ${tokenA.symbol}/${tokenB.symbol} pool`,
+          contractAddress: routerAddress,
+          functionName: 'addLiquidity',
+          args: [
+            tokenA.address,
+            tokenB.address,
+            amountAWei,
+            amountBWei,
+            instructions.liquidityData.amountAMin,
+            instructions.liquidityData.amountBMin,
+            deployerAddress,
+            instructions.liquidityData.deadlineTimestamp,
+          ],
+          amount: `${formatAllowance({ allowance: amountAWei, decimals: tokenA.decimals, symbol: tokenA.symbol })} + ${formatAllowance({ allowance: amountBWei, decimals: tokenB.decimals, symbol: tokenB.symbol })}`,
+          status: 'ready',
+        });
+      }
+
       const result = {
         success: true,
         requiresMetaMask: true,
+        canAddLiquidity,
+        approvalStatus: {
+          tokenA: {
+            hasApproval: tokenAApproval.hasApproval,
+            currentAllowance: tokenAApproval.currentAllowance,
+            requiredAmount: amountAWei,
+            formattedAllowance: tokenAFormatted,
+            isInfinite: tokenAInfinite,
+            symbol: tokenA.symbol,
+          },
+          tokenB: {
+            hasApproval: tokenBApproval.hasApproval,
+            currentAllowance: tokenBApproval.currentAllowance,
+            requiredAmount: amountBWei,
+            formattedAllowance: tokenBFormatted,
+            isInfinite: tokenBInfinite,
+            symbol: tokenB.symbol,
+          },
+        },
         message: `🚀 **MetaMask Liquidity Addition Ready!**
 
 **Pool:** ${tokenA.symbol}/${tokenB.symbol}
@@ -95,24 +270,31 @@ export const addLiquidity = tool({
 **Deadline:** ${deadline} minutes
 **Network:** ${network}
 
+**Approval Status:**
+- **${tokenA.symbol}:** ${tokenAApproval.hasApproval ? '✅ Approved' : '❌ Needs Approval'} 
+  - Current: ${tokenAFormatted} ${tokenAInfinite ? '(♾️ Infinite)' : ''}
+  - Required: ${formatAllowance({ allowance: amountAWei, decimals: tokenA.decimals, symbol: tokenA.symbol })}
+- **${tokenB.symbol}:** ${tokenBApproval.hasApproval ? '✅ Approved' : '❌ Needs Approval'}
+  - Current: ${tokenBFormatted} ${tokenBInfinite ? '(♾️ Infinite)' : ''}
+  - Required: ${formatAllowance({ allowance: amountBWei, decimals: tokenB.decimals, symbol: tokenB.symbol })}
+
 **Transaction Steps:**
-${instructions.steps
+${neededSteps
   .map(
     (step) =>
       `${step.step}. **${step.title}** - ${step.description}
    Contract: \`${step.contractAddress}\`
-   Amount: ${step.amount}`,
+   Amount: ${step.amount}${step.currentAllowance ? `\n   Current Allowance: ${step.currentAllowance}` : ''}`,
   )
   .join('\n\n')}
 
 **Instructions:**
 1. Open MetaMask and ensure you're on the ${network} network
-2. Approve each transaction when MetaMask prompts you
-3. Complete all 3 transactions to add liquidity
-4. You'll receive LP tokens representing your liquidity position
+2. ${canAddLiquidity ? 'Add liquidity directly' : 'Complete approval transactions first'}
+3. ${canAddLiquidity ? "You'll receive LP tokens representing your liquidity position" : 'Then add liquidity to receive LP tokens'}
 
-**Ready to proceed?** Click the button below to start the MetaMask transactions!`,
-        instructions: instructions.steps,
+${canAddLiquidity ? '**✅ Ready to add liquidity!** Click the button below to proceed.' : '**⚠️ Approvals needed first!** Complete the approval steps above.'}`,
+        instructions: neededSteps,
         liquidityData: instructions.liquidityData,
       };
 

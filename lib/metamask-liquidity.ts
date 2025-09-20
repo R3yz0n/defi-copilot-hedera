@@ -4,9 +4,239 @@
  * Client-side functions for adding liquidity using MetaMask wallet
  */
 
-import { createPublicClient, http, parseUnits, type Address } from 'viem';
+import {
+  createPublicClient,
+  http,
+  parseUnits,
+  formatUnits,
+  type Address,
+} from 'viem';
 import { erc20TokenAbi } from '@/helpers/erc20TokenAbi';
 import { CHAINS } from '@/lib/constants';
+
+/**
+ * Check if a token has sufficient approval for the router
+ */
+export async function checkTokenApproval({
+  tokenAddress,
+  ownerAddress,
+  spenderAddress,
+  requiredAmount,
+  chainId,
+}: {
+  tokenAddress: string;
+  ownerAddress: string;
+  spenderAddress: string;
+  requiredAmount: string;
+  chainId: number;
+}): Promise<{ hasApproval: boolean; currentAllowance: string }> {
+  try {
+    const chainConfig = CHAINS[chainId];
+    if (!chainConfig) {
+      throw new Error(`Unsupported chain: ${chainId}`);
+    }
+
+    const publicClient = createPublicClient({
+      chain: chainConfig as any, // Type assertion for compatibility
+      transport: http(),
+    });
+
+    const currentAllowance = (await publicClient.readContract({
+      address: tokenAddress as Address,
+      abi: erc20TokenAbi,
+      functionName: 'allowance',
+      args: [ownerAddress as Address, spenderAddress as Address],
+    })) as bigint;
+
+    const hasApproval = currentAllowance >= BigInt(requiredAmount);
+
+    return {
+      hasApproval,
+      currentAllowance: currentAllowance.toString(),
+    };
+  } catch (error) {
+    console.error('Error checking token approval:', error);
+    return {
+      hasApproval: false,
+      currentAllowance: '0',
+    };
+  }
+}
+
+/**
+ * Get current allowance for a token (without checking if sufficient)
+ */
+export async function getTokenAllowance({
+  tokenAddress,
+  ownerAddress,
+  spenderAddress,
+  chainId,
+}: {
+  tokenAddress: string;
+  ownerAddress: string;
+  spenderAddress: string;
+  chainId: number;
+}): Promise<string> {
+  try {
+    const chainConfig = CHAINS[chainId];
+    if (!chainConfig) {
+      throw new Error(`Unsupported chain: ${chainId}`);
+    }
+
+    const publicClient = createPublicClient({
+      chain: chainConfig as any,
+      transport: http(),
+    });
+
+    const allowance = (await publicClient.readContract({
+      address: tokenAddress as Address,
+      abi: erc20TokenAbi,
+      functionName: 'allowance',
+      args: [ownerAddress as Address, spenderAddress as Address],
+    })) as bigint;
+
+    return allowance.toString();
+  } catch (error) {
+    console.error('Error getting token allowance:', error);
+    return '0';
+  }
+}
+
+/**
+ * Check if multiple tokens have sufficient approval
+ */
+export async function checkMultipleTokenApprovals({
+  tokens,
+  ownerAddress,
+  spenderAddress,
+  chainId,
+}: {
+  tokens: Array<{
+    address: string;
+    symbol: string;
+    requiredAmount: string;
+  }>;
+  ownerAddress: string;
+  spenderAddress: string;
+  chainId: number;
+}): Promise<
+  Array<{
+    tokenAddress: string;
+    symbol: string;
+    hasApproval: boolean;
+    currentAllowance: string;
+    requiredAmount: string;
+  }>
+> {
+  try {
+    const chainConfig = CHAINS[chainId];
+    if (!chainConfig) {
+      throw new Error(`Unsupported chain: ${chainId}`);
+    }
+
+    const publicClient = createPublicClient({
+      chain: chainConfig as any,
+      transport: http(),
+    });
+
+    // Check all tokens in parallel
+    const approvalChecks = await Promise.all(
+      tokens.map(async (token) => {
+        try {
+          const currentAllowance = (await publicClient.readContract({
+            address: token.address as Address,
+            abi: erc20TokenAbi,
+            functionName: 'allowance',
+            args: [ownerAddress as Address, spenderAddress as Address],
+          })) as bigint;
+
+          const hasApproval = currentAllowance >= BigInt(token.requiredAmount);
+
+          return {
+            tokenAddress: token.address,
+            symbol: token.symbol,
+            hasApproval,
+            currentAllowance: currentAllowance.toString(),
+            requiredAmount: token.requiredAmount,
+          };
+        } catch (error) {
+          console.error(`Error checking approval for ${token.symbol}:`, error);
+          return {
+            tokenAddress: token.address,
+            symbol: token.symbol,
+            hasApproval: false,
+            currentAllowance: '0',
+            requiredAmount: token.requiredAmount,
+          };
+        }
+      }),
+    );
+
+    return approvalChecks;
+  } catch (error) {
+    console.error('Error checking multiple token approvals:', error);
+    return tokens.map((token) => ({
+      tokenAddress: token.address,
+      symbol: token.symbol,
+      hasApproval: false,
+      currentAllowance: '0',
+      requiredAmount: token.requiredAmount,
+    }));
+  }
+}
+
+/**
+ * Check if token has infinite approval (max uint256)
+ */
+export async function checkInfiniteApproval({
+  tokenAddress,
+  ownerAddress,
+  spenderAddress,
+  chainId,
+}: {
+  tokenAddress: string;
+  ownerAddress: string;
+  spenderAddress: string;
+  chainId: number;
+}): Promise<boolean> {
+  try {
+    const allowance = await getTokenAllowance({
+      tokenAddress,
+      ownerAddress,
+      spenderAddress,
+      chainId,
+    });
+
+    // Check if allowance is max uint256 (2^256 - 1)
+    const maxUint256 =
+      '115792089237316195423570985008687907853269984665640564039457584007913129639935';
+    return allowance === maxUint256;
+  } catch (error) {
+    console.error('Error checking infinite approval:', error);
+    return false;
+  }
+}
+
+/**
+ * Format allowance for display (with decimals)
+ */
+export function formatAllowance({
+  allowance,
+  decimals,
+  symbol,
+}: {
+  allowance: string;
+  decimals: number;
+  symbol: string;
+}): string {
+  try {
+    const formatted = formatUnits(BigInt(allowance), decimals);
+    return `${formatted} ${symbol}`;
+  } catch (error) {
+    console.error('Error formatting allowance:', error);
+    return `${allowance} ${symbol}`;
+  }
+}
 
 // Uniswap V2 Router ABI (minimal for addLiquidity)
 const uniswapV2RouterAbi = [

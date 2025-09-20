@@ -718,6 +718,10 @@ const PurePreviewMessage = ({
                                   <MetaMaskLiquidity
                                     instructions={part.output.instructions}
                                     liquidityData={part.output.liquidityData}
+                                    canAddLiquidity={
+                                      part.output.canAddLiquidity
+                                    }
+                                    approvalStatus={part.output.approvalStatus}
                                     onComplete={(result) => {
                                       console.log(
                                         'Liquidity addition completed:',

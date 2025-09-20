@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   useAccount,
   useWriteContract,
   useWaitForTransactionReceipt,
 } from 'wagmi';
+import { checkTokenApproval } from '@/lib/metamask-liquidity';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -20,22 +21,83 @@ interface MetaMaskLiquidityProps {
     functionName: string;
     args: string[];
     amount: string;
+    status?: 'pending' | 'ready' | 'completed';
+    currentAllowance?: string;
   }>;
   liquidityData: any;
+  canAddLiquidity?: boolean;
+  approvalStatus?: {
+    tokenA: {
+      hasApproval: boolean;
+      currentAllowance: string;
+      requiredAmount: string;
+      formattedAllowance?: string;
+      isInfinite?: boolean;
+      symbol?: string;
+    };
+    tokenB: {
+      hasApproval: boolean;
+      currentAllowance: string;
+      requiredAmount: string;
+      formattedAllowance?: string;
+      isInfinite?: boolean;
+      symbol?: string;
+    };
+  };
   onComplete?: (result: any) => void;
 }
 
 export function MetaMaskLiquidity({
   instructions,
   liquidityData,
+  canAddLiquidity = false,
+  approvalStatus,
   onComplete,
 }: MetaMaskLiquidityProps) {
+  // Debug logging
+  React.useEffect(() => {
+    console.log('MetaMaskLiquidity props:', {
+      canAddLiquidity,
+      approvalStatus,
+      instructionsLength: instructions.length,
+    });
+
+    if (approvalStatus) {
+      console.log('Approval Status Details:', {
+        tokenA: {
+          hasApproval: approvalStatus.tokenA.hasApproval,
+          currentAllowance: approvalStatus.tokenA.currentAllowance,
+          formattedAllowance: approvalStatus.tokenA.formattedAllowance,
+          isInfinite: approvalStatus.tokenA.isInfinite,
+        },
+        tokenB: {
+          hasApproval: approvalStatus.tokenB.hasApproval,
+          currentAllowance: approvalStatus.tokenB.currentAllowance,
+          formattedAllowance: approvalStatus.tokenB.formattedAllowance,
+          isInfinite: approvalStatus.tokenB.isInfinite,
+        },
+      });
+    }
+  }, [canAddLiquidity, approvalStatus, instructions.length]);
+
+  // Update local state when props change
+  React.useEffect(() => {
+    setCurrentApprovalStatus(approvalStatus);
+    setCurrentCanAddLiquidity(canAddLiquidity);
+  }, [approvalStatus, canAddLiquidity]);
   const { address, isConnected } = useAccount();
   const [currentStep, setCurrentStep] = useState(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
   const [transactionHashes, setTransactionHashes] = useState<string[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const processedHashesRef = useRef<Set<string>>(new Set());
+
+  // Local approval status state
+  const [currentApprovalStatus, setCurrentApprovalStatus] =
+    useState(approvalStatus);
+  const [currentCanAddLiquidity, setCurrentCanAddLiquidity] =
+    useState(canAddLiquidity);
 
   const {
     writeContract,
@@ -48,6 +110,68 @@ export function MetaMaskLiquidity({
     useWaitForTransactionReceipt({
       hash,
     });
+
+  // Function to refresh approval status
+  const refreshApprovalStatus = async () => {
+    if (!approvalStatus || !address) return;
+
+    try {
+      const chainId = 296; // Hedera Testnet
+      const routerAddress = '0x4160D2F9ee257Ca085026AdE3644b696A302958a';
+
+      // Check both token approvals
+      const [tokenAApproval, tokenBApproval] = await Promise.all([
+        checkTokenApproval({
+          tokenAddress: approvalStatus.tokenA.requiredAmount
+            ? instructions.find((step) => step.title.includes('Token A'))
+                ?.contractAddress || ''
+            : '',
+          ownerAddress: address,
+          spenderAddress: routerAddress,
+          requiredAmount: approvalStatus.tokenA.requiredAmount,
+          chainId,
+        }),
+        checkTokenApproval({
+          tokenAddress: approvalStatus.tokenB.requiredAmount
+            ? instructions.find((step) => step.title.includes('Token B'))
+                ?.contractAddress || ''
+            : '',
+          ownerAddress: address,
+          spenderAddress: routerAddress,
+          requiredAmount: approvalStatus.tokenB.requiredAmount,
+          chainId,
+        }),
+      ]);
+
+      // Update local state
+      const newApprovalStatus = {
+        tokenA: {
+          hasApproval: tokenAApproval.hasApproval,
+          currentAllowance: tokenAApproval.currentAllowance,
+          requiredAmount: approvalStatus.tokenA.requiredAmount,
+        },
+        tokenB: {
+          hasApproval: tokenBApproval.hasApproval,
+          currentAllowance: tokenBApproval.currentAllowance,
+          requiredAmount: approvalStatus.tokenB.requiredAmount,
+        },
+      };
+
+      setCurrentApprovalStatus(newApprovalStatus);
+      setCurrentCanAddLiquidity(
+        tokenAApproval.hasApproval && tokenBApproval.hasApproval,
+      );
+
+      console.log('Approval status refreshed:', {
+        tokenAApproval,
+        tokenBApproval,
+        canAddLiquidity:
+          tokenAApproval.hasApproval && tokenBApproval.hasApproval,
+      });
+    } catch (error) {
+      console.error('Error refreshing approval status:', error);
+    }
+  };
 
   const handleExecuteStep = async (stepIndex: number) => {
     if (!isConnected || !address) {
@@ -131,18 +255,35 @@ export function MetaMaskLiquidity({
 
   // Handle transaction completion
   React.useEffect(() => {
-    if (isConfirmed && hash) {
+    if (isConfirmed && hash && !processedHashesRef.current.has(hash)) {
+      // Mark this hash as processed to prevent duplicate processing
+      processedHashesRef.current.add(hash);
+
       setTransactionHashes((prev) => [...prev, hash]);
-      setCompletedSteps((prev) => [...prev, currentStep]);
+      setCompletedSteps((prevSteps) => [...prevSteps, currentStep]);
+
+      // Check if this was an approval transaction and refresh approval status
+      const currentStepData = instructions[currentStep];
+      if (currentStepData && currentStepData.functionName === 'approve') {
+        console.log('Approval transaction completed, refreshing status...');
+        // Add a small delay to ensure the transaction is fully processed on-chain
+        setTimeout(() => {
+          refreshApprovalStatus();
+        }, 2000);
+      }
 
       if (currentStep < instructions.length - 1) {
-        setCurrentStep((prev) => prev + 1);
+        setCurrentStep((prevStep) => prevStep + 1);
       } else {
-        // All steps completed
-        onComplete?.({
-          success: true,
-          transactionHashes,
-          message: 'Liquidity added successfully!',
+        // All steps completed - use callback to get current transactionHashes
+        setTransactionHashes((currentHashes) => {
+          const finalHashes = [...currentHashes, hash];
+          onComplete?.({
+            success: true,
+            transactionHashes: finalHashes,
+            message: 'Liquidity added successfully!',
+          });
+          return finalHashes;
         });
       }
 
@@ -153,9 +294,17 @@ export function MetaMaskLiquidity({
     hash,
     currentStep,
     instructions.length,
-    transactionHashes,
     onComplete,
+    instructions,
+    refreshApprovalStatus,
   ]);
+
+  // Cleanup effect
+  React.useEffect(() => {
+    return () => {
+      processedHashesRef.current.clear();
+    };
+  }, []);
 
   // Handle write errors
   React.useEffect(() => {
@@ -192,6 +341,80 @@ export function MetaMaskLiquidity({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
+        {/* Approval Status Summary */}
+        {currentApprovalStatus && (
+          <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+            <h4 className="font-semibold text-blue-800 mb-2">
+              Approval Status
+            </h4>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center space-x-2">
+                  {currentApprovalStatus.tokenA.hasApproval ? (
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                  ) : (
+                    <AlertCircle className="h-4 w-4 text-red-500" />
+                  )}
+                  <span className="text-sm font-medium">
+                    {currentApprovalStatus.tokenA.symbol || 'Token A'}
+                  </span>
+                  {currentApprovalStatus.tokenA.isInfinite && (
+                    <Badge variant="default" className="text-xs">
+                      ♾️
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-gray-600">
+                  Current:{' '}
+                  {currentApprovalStatus.tokenA.formattedAllowance ||
+                    currentApprovalStatus.tokenA.currentAllowance}
+                </p>
+                <p className="text-xs text-gray-600">
+                  Required: {currentApprovalStatus.tokenA.requiredAmount}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center space-x-2">
+                  {currentApprovalStatus.tokenB.hasApproval ? (
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                  ) : (
+                    <AlertCircle className="h-4 w-4 text-red-500" />
+                  )}
+                  <span className="text-sm font-medium">
+                    {currentApprovalStatus.tokenB.symbol || 'Token B'}
+                  </span>
+                  {currentApprovalStatus.tokenB.isInfinite && (
+                    <Badge variant="default" className="text-xs">
+                      ♾️
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-gray-600">
+                  Current:{' '}
+                  {currentApprovalStatus.tokenB.formattedAllowance ||
+                    currentApprovalStatus.tokenB.currentAllowance}
+                </p>
+                <p className="text-xs text-gray-600">
+                  Required: {currentApprovalStatus.tokenB.requiredAmount}
+                </p>
+              </div>
+            </div>
+            {currentCanAddLiquidity ? (
+              <div className="mt-3 p-2 bg-green-100 border border-green-300 rounded">
+                <p className="text-sm text-green-800 font-medium">
+                  ✅ Both tokens approved! Ready to add liquidity.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-3 p-2 bg-yellow-100 border border-yellow-300 rounded">
+                <p className="text-sm text-yellow-800 font-medium">
+                  ⚠️ Complete token approvals first before adding liquidity.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Progress Steps */}
         <div className="space-y-4">
           {instructions.map((step, index) => (
@@ -232,13 +455,34 @@ export function MetaMaskLiquidity({
                     <p className="text-sm text-gray-700">
                       Amount: {step.amount}
                     </p>
+                    {step.currentAllowance && (
+                      <p className="text-sm text-gray-600">
+                        Current Allowance: {step.currentAllowance}
+                      </p>
+                    )}
+                    {step.status === 'ready' && (
+                      <Badge variant="default" className="mt-1">
+                        ✅ Ready to Execute
+                      </Badge>
+                    )}
+                    {step.status === 'pending' && (
+                      <Badge variant="secondary" className="mt-1">
+                        ⏳ Approval Needed
+                      </Badge>
+                    )}
                   </div>
                 </div>
 
                 {index === currentStep && (
                   <Button
                     onClick={() => handleExecuteStep(index)}
-                    disabled={isProcessing || isPending || isConfirming}
+                    disabled={
+                      isProcessing ||
+                      isPending ||
+                      isConfirming ||
+                      (step.functionName === 'addLiquidity' &&
+                        currentCanAddLiquidity === false)
+                    }
                     className="flex items-center space-x-2"
                   >
                     {(isPending || isConfirming) && (
@@ -249,7 +493,10 @@ export function MetaMaskLiquidity({
                         ? 'Confirming...'
                         : isConfirming
                           ? 'Processing...'
-                          : 'Execute'}
+                          : step.functionName === 'addLiquidity' &&
+                              currentCanAddLiquidity === false
+                            ? 'Complete Approvals First'
+                            : 'Execute'}
                     </span>
                   </Button>
                 )}
