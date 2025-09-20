@@ -31,14 +31,20 @@ export async function checkTokenApproval({
   chainId: number;
 }): Promise<{ hasApproval: boolean; currentAllowance: string }> {
   try {
-    const chainConfig = CHAINS[chainId];
+    // Convert chain ID to chain key
+    const chainKey = chainId === 296 ? 'hedera-testnet' : 
+                    chainId === 1 ? 'ethereum-sepolia' : 
+                    chainId === 84532 ? 'base-sepolia' : 
+                    `chain-${chainId}`;
+    
+    const chainConfig = CHAINS[chainKey];
     if (!chainConfig) {
-      throw new Error(`Unsupported chain: ${chainId}`);
+      throw new Error(`Unsupported chain: ${chainId} (key: ${chainKey})`);
     }
 
     const publicClient = createPublicClient({
       chain: chainConfig as any, // Type assertion for compatibility
-      transport: http(),
+      transport: http(chainConfig.rpcUrls.default[0]),
     });
 
     const currentAllowance = (await publicClient.readContract({
@@ -78,14 +84,20 @@ export async function getTokenAllowance({
   chainId: number;
 }): Promise<string> {
   try {
-    const chainConfig = CHAINS[chainId];
+    // Convert chain ID to chain key
+    const chainKey = chainId === 296 ? 'hedera-testnet' : 
+                    chainId === 1 ? 'ethereum-sepolia' : 
+                    chainId === 84532 ? 'base-sepolia' : 
+                    `chain-${chainId}`;
+    
+    const chainConfig = CHAINS[chainKey];
     if (!chainConfig) {
-      throw new Error(`Unsupported chain: ${chainId}`);
+      throw new Error(`Unsupported chain: ${chainId} (key: ${chainKey})`);
     }
 
     const publicClient = createPublicClient({
       chain: chainConfig as any,
-      transport: http(),
+      transport: http(chainConfig.rpcUrls.default[0]),
     });
 
     const allowance = (await publicClient.readContract({
@@ -129,14 +141,20 @@ export async function checkMultipleTokenApprovals({
   }>
 > {
   try {
-    const chainConfig = CHAINS[chainId];
+    // Convert chain ID to chain key
+    const chainKey = chainId === 296 ? 'hedera-testnet' : 
+                    chainId === 1 ? 'ethereum-sepolia' : 
+                    chainId === 84532 ? 'base-sepolia' : 
+                    `chain-${chainId}`;
+    
+    const chainConfig = CHAINS[chainKey];
     if (!chainConfig) {
-      throw new Error(`Unsupported chain: ${chainId}`);
+      throw new Error(`Unsupported chain: ${chainId} (key: ${chainKey})`);
     }
 
     const publicClient = createPublicClient({
       chain: chainConfig as any,
-      transport: http(),
+      transport: http(chainConfig.rpcUrls.default[0]),
     });
 
     // Check all tokens in parallel
