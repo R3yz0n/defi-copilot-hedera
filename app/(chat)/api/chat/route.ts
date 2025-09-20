@@ -13,6 +13,8 @@ import { getWeather } from '@/lib/ai/tools/get-weather';
 import { requestSuggestions } from '@/lib/ai/tools/request-suggestions';
 import { getTokenBalances, tokenSwap } from '@/lib/ai/tools/token-swap';
 import { updateDocument } from '@/lib/ai/tools/update-document';
+import { getDeployedTokens } from '@/lib/ai/tools/get-deployed-tokens';
+import { getComprehensiveBalances } from '@/lib/ai/tools/get-comprehensive-balances';
 import { isProductionEnvironment } from '@/lib/constants';
 import {
   createStreamId,
@@ -193,6 +195,8 @@ export async function POST(request: Request) {
                   'swapTokens',
                   'getTokenBalances',
                   'tokenSwap',
+                  'getDeployedTokens',
+                  'getComprehensiveBalances',
                   'createDocument',
                   'updateDocument',
                   'requestSuggestions',
@@ -206,6 +210,8 @@ export async function POST(request: Request) {
             swapTokens,
             getTokenBalances,
             tokenSwap,
+            getDeployedTokens,
+            getComprehensiveBalances,
             createDocument: createDocument({ session, dataStream }),
             updateDocument: updateDocument({ session, dataStream }),
             requestSuggestions: requestSuggestions({

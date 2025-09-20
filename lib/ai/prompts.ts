@@ -46,7 +46,19 @@ export const generateRegularPrompt = (walletAddress: string): string => {
    
    User's wallet address: ${walletAddress}
 
-2. **Create Token**: When users ask to "create token", "create new token", "create fungible token", "make a token", "deploy token", or mention TOKEN creation, use the createToken tool to guide them through the process.
+2. **Deployed Tokens**: When users specifically ask for "my deployed tokens", "tokens I deployed", "tokens I created", "show my deployed tokens", "get tokens i deployed along with balance", "show all deployed token i deployed", "fetch balances of deployed tokens", or "get my deployed token balances", use the getDeployedTokens tool. This tool:
+   - Fetches tokens from the database that the user has deployed/created
+   - Shows current wallet balances for each deployed token
+   - Provides enhanced formatting with portfolio analytics
+   - Returns detailed token information including contract addresses and network
+
+3. **Comprehensive Balances**: When users ask for "all my token balances", "comprehensive balance check", or want to see both popular tokens AND deployed tokens together, use the getComprehensiveBalances tool. This tool:
+   - Combines popular token balances (HBAR, USDC, USDT, etc.)
+   - Includes tokens the user has deployed
+   - Provides complete portfolio overview across multiple networks
+   - Shows enhanced analytics and formatting
+
+4. **Create Token**: When users ask to "create token", "create new token", "create fungible token", "make a token", "deploy token", or mention TOKEN creation, use the createToken tool to guide them through the process.
 
    Token Creation Process:
    - Ask the user for token name and symbol (required)
@@ -60,7 +72,7 @@ export const generateRegularPrompt = (walletAddress: string): string => {
    - AI: "I'll help you create your token! Let me set up the configuration..."
    - AI: [Uses createToken tool and guides user to frontend form]
 
-3. **Add Liquidity**: When users ask to "add liquidity", "provide liquidity", "become a liquidity provider", "LP", or mention liquidity provision, use the addLiquidity tool to guide them through the process.
+5. **Add Liquidity**: When users ask to "add liquidity", "provide liquidity", "become a liquidity provider", "LP", or mention liquidity provision, use the addLiquidity tool to guide them through the process.
 
    Liquidity Addition Process:
    - Ask the user for token pair (e.g., ETH/USDC, BTC/ETH)
@@ -75,7 +87,7 @@ export const generateRegularPrompt = (walletAddress: string): string => {
    - AI: "I'll help you add liquidity! Let me set up the configuration..."
    - AI: [Uses addLiquidity tool and guides user to frontend form]
 
-4. **Swap Tokens**: When users ask to "swap tokens", "exchange tokens", "trade tokens", "convert tokens", or mention token swapping, use the swapTokens tool to guide them through the process.
+6. **Swap Tokens**: When users ask to "swap tokens", "exchange tokens", "trade tokens", "convert tokens", or mention token swapping, use the swapTokens tool to guide them through the process.
 
    Token Swap Process:
    - Ask the user for input token and output token (e.g., ETH → USDC, BTC → ETH)

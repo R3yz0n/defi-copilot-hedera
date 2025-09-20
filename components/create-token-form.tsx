@@ -31,6 +31,7 @@ import {
 import { useAccount } from 'wagmi';
 import { toast } from '@/components/toast';
 import { deployGenericERC20Token } from '@/lib/token-deployment';
+import { saveTokenDeploymentAction } from '@/app/actions/hedera';
 
 interface TokenFormData {
   name: string;
@@ -129,12 +130,35 @@ export function CreateTokenForm() {
 
     setIsDeploying(true);
     try {
+      // Deploy the token first
       const result = await deployGenericERC20Token({
         name: formData.name,
         symbol: formData.symbol,
         initialSupply: formData.initialSupply,
         deployerAddress: address,
       });
+
+      // Only save to database AFTER successful deployment
+      const saveResult = await saveTokenDeploymentAction({
+        contractAddress: result.contractAddress,
+        tokenName: formData.name,
+        tokenSymbol: formData.symbol,
+        initialSupply: formData.initialSupply,
+        decimals: '18',
+        network: 'hedera-testnet',
+        deployerAddress: address,
+        deploymentStatus: 'success',
+        transactionHash: result.transactionHash,
+        gasUsed: '2000000', // Fixed gas limit for Hedera
+      });
+
+      if (!saveResult.success) {
+        console.warn(
+          'Failed to save deployment record to database:',
+          saveResult.error,
+        );
+        // Don't throw error here as deployment was successful
+      }
 
       setDeploymentResult(result);
       toast({
@@ -143,6 +167,7 @@ export function CreateTokenForm() {
       });
     } catch (error: any) {
       console.error('Deployment error:', error);
+
       toast({
         type: 'error',
         description: error.message || 'Failed to deploy token',

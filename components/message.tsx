@@ -233,6 +233,421 @@ const PurePreviewMessage = ({
                 );
               }
 
+              if (type === 'tool-getDeployedTokens') {
+                const { toolCallId, state } = part as any;
+
+                return (
+                  <Tool key={toolCallId} defaultOpen={true}>
+                    <ToolHeader type="tool-getDeployedTokens" state={state} />
+                    <ToolContent>
+                      {state === 'input-available' && (
+                        <ToolInput input={(part as any).input} />
+                      )}
+                      {state === 'output-available' && (
+                        <ToolOutput
+                          output={
+                            'error' in (part as any).output ? (
+                              <div className="p-2 text-red-500 rounded border">
+                                Error: {String((part as any).output.error)}
+                              </div>
+                            ) : (
+                              <div className="space-y-4">
+                                <div className="p-4 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950/20 dark:to-purple-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                                  <div className="flex items-center space-x-3 mb-3">
+                                    <div className="p-2 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg">
+                                      <span className="text-white font-bold">
+                                        🚀
+                                      </span>
+                                    </div>
+                                    <div>
+                                      <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                                        Deployed Tokens Dashboard
+                                      </h3>
+                                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                                        Professional Portfolio Overview
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                                    <div className="bg-white dark:bg-gray-800 p-3 rounded-lg border">
+                                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                                        Total Tokens
+                                      </div>
+                                      <div className="text-2xl font-bold text-blue-600">
+                                        {(part as any).output.totalTokens}
+                                      </div>
+                                    </div>
+                                    <div className="bg-white dark:bg-gray-800 p-3 rounded-lg border">
+                                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                                        Active Tokens
+                                      </div>
+                                      <div className="text-2xl font-bold text-green-600">
+                                        {(part as any).output.tokensWithBalance}
+                                      </div>
+                                    </div>
+                                    <div className="bg-white dark:bg-gray-800 p-3 rounded-lg border">
+                                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                                        Success Rate
+                                      </div>
+                                      <div className="text-2xl font-bold text-purple-600">
+                                        {(part as any).output.totalTokens > 0
+                                          ? Math.round(
+                                              ((part as any).output
+                                                .tokensWithBalance /
+                                                (part as any).output
+                                                  .totalTokens) *
+                                                100,
+                                            )
+                                          : 0}
+                                        %
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {(part as any).output.tokens &&
+                                  (part as any).output.tokens.length > 0 ? (
+                                    <div className="space-y-3">
+                                      <h4 className="font-semibold text-gray-900 dark:text-white">
+                                        Your Token Collection
+                                      </h4>
+                                      {(part as any).output.tokens
+                                        .filter(
+                                          (token: any) => token.hasBalance,
+                                        )
+                                        .map((token: any, index: number) => (
+                                          <div
+                                            key={`${token.contractAddress}-${index}`}
+                                            className="bg-white dark:bg-gray-800 p-4 rounded-lg border hover:shadow-md transition-shadow"
+                                          >
+                                            <div className="flex items-center justify-between">
+                                              <div className="flex items-center space-x-3">
+                                                <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-lg flex items-center justify-center">
+                                                  <span className="text-white font-bold text-sm">
+                                                    {token.symbol.charAt(0)}
+                                                  </span>
+                                                </div>
+                                                <div>
+                                                  <h5 className="font-semibold text-gray-900 dark:text-white">
+                                                    {token.name}
+                                                  </h5>
+                                                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                                                    {token.symbol}
+                                                  </p>
+                                                </div>
+                                              </div>
+                                              <div className="text-right">
+                                                <div className="text-lg font-bold text-gray-900 dark:text-white">
+                                                  {Number.parseFloat(
+                                                    token.balance,
+                                                  ).toLocaleString()}{' '}
+                                                  {token.symbol}
+                                                </div>
+                                                <div className="text-sm text-green-600">
+                                                  🟢 Active
+                                                </div>
+                                              </div>
+                                            </div>
+                                            <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+                                              <div className="flex items-center justify-between text-sm">
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    navigator.clipboard.writeText(
+                                                      token.contractAddress,
+                                                    )
+                                                  }
+                                                  className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer flex items-center space-x-1"
+                                                  title="Copy contract address"
+                                                >
+                                                  <span>
+                                                    Contract:{' '}
+                                                    {token.contractAddress.slice(
+                                                      0,
+                                                      10,
+                                                    )}
+                                                    ...
+                                                    {token.contractAddress.slice(
+                                                      -8,
+                                                    )}
+                                                  </span>
+                                                  <svg
+                                                    className="w-3 h-3"
+                                                    fill="none"
+                                                    stroke="currentColor"
+                                                    viewBox="0 0 24 24"
+                                                  >
+                                                    <path
+                                                      strokeLinecap="round"
+                                                      strokeLinejoin="round"
+                                                      strokeWidth={2}
+                                                      d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                                                    />
+                                                  </svg>
+                                                </button>
+                                                <span className="text-gray-600 dark:text-gray-400">
+                                                  {token.network}
+                                                </span>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        ))}
+                                    </div>
+                                  ) : (
+                                    <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                                      <div className="text-4xl mb-2">🚀</div>
+                                      <p>
+                                        No active deployed tokens found. Create
+                                        your first token or add balance to
+                                        existing tokens!
+                                      </p>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            )
+                          }
+                          errorText={undefined}
+                        />
+                      )}
+                    </ToolContent>
+                  </Tool>
+                );
+              }
+
+              if (type === 'tool-getComprehensiveBalances') {
+                const { toolCallId, state } = part as any;
+
+                return (
+                  <Tool key={toolCallId} defaultOpen={true}>
+                    <ToolHeader
+                      type="tool-getComprehensiveBalances"
+                      state={state}
+                    />
+                    <ToolContent>
+                      {state === 'input-available' && (
+                        <ToolInput input={(part as any).input} />
+                      )}
+                      {state === 'output-available' && (
+                        <ToolOutput
+                          output={
+                            'error' in (part as any).output ? (
+                              <div className="p-2 text-red-500 rounded border">
+                                Error: {String((part as any).output.error)}
+                              </div>
+                            ) : (
+                              <div className="space-y-4">
+                                <div className="p-4 bg-gradient-to-r from-green-50 to-blue-50 dark:from-green-950/20 dark:to-blue-950/20 rounded-lg border border-green-200 dark:border-green-800">
+                                  <div className="flex items-center space-x-3 mb-3">
+                                    <div className="p-2 bg-gradient-to-r from-green-500 to-blue-600 rounded-lg">
+                                      <span className="text-white font-bold">
+                                        💰
+                                      </span>
+                                    </div>
+                                    <div>
+                                      <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                                        Comprehensive Portfolio Dashboard
+                                      </h3>
+                                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                                        Complete Wallet Analytics
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                                    <div className="bg-white dark:bg-gray-800 p-3 rounded-lg border">
+                                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                                        Total Assets
+                                      </div>
+                                      <div className="text-2xl font-bold text-blue-600">
+                                        {
+                                          (part as any).output.summary
+                                            .totalTokens
+                                        }
+                                      </div>
+                                    </div>
+                                    <div className="bg-white dark:bg-gray-800 p-3 rounded-lg border">
+                                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                                        Active Assets
+                                      </div>
+                                      <div className="text-2xl font-bold text-green-600">
+                                        {
+                                          (part as any).output.summary
+                                            .tokensWithBalance
+                                        }
+                                      </div>
+                                    </div>
+                                    <div className="bg-white dark:bg-gray-800 p-3 rounded-lg border">
+                                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                                        Popular Tokens
+                                      </div>
+                                      <div className="text-2xl font-bold text-purple-600">
+                                        {
+                                          (part as any).output.summary
+                                            .totalPopularTokens
+                                        }
+                                      </div>
+                                    </div>
+                                    <div className="bg-white dark:bg-gray-800 p-3 rounded-lg border">
+                                      <div className="text-sm text-gray-600 dark:text-gray-400">
+                                        Deployed Tokens
+                                      </div>
+                                      <div className="text-2xl font-bold text-orange-600">
+                                        {
+                                          (part as any).output.summary
+                                            .totalDeployedTokens
+                                        }
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                    {(part as any).output.popularTokens &&
+                                      (part as any).output.popularTokens
+                                        .length > 0 && (
+                                        <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border">
+                                          <h4 className="font-semibold text-gray-900 dark:text-white mb-3">
+                                            🪙 Popular Tokens
+                                          </h4>
+                                          <div className="space-y-2">
+                                            {(part as any).output.popularTokens
+                                              .filter(
+                                                (token: any) =>
+                                                  token.hasBalance,
+                                              )
+                                              .slice(0, 5)
+                                              .map(
+                                                (token: any, index: number) => (
+                                                  <div
+                                                    key={`popular-${token.symbol}-${index}`}
+                                                    className="flex items-center justify-between py-2 border-b border-gray-100 dark:border-gray-700 last:border-b-0"
+                                                  >
+                                                    <div className="flex items-center space-x-2">
+                                                      <div className="w-6 h-6 bg-gradient-to-br from-blue-500 to-purple-500 rounded-full flex items-center justify-center">
+                                                        <span className="text-white text-xs font-bold">
+                                                          {token.symbol.charAt(
+                                                            0,
+                                                          )}
+                                                        </span>
+                                                      </div>
+                                                      <span className="font-medium text-gray-900 dark:text-white">
+                                                        {token.symbol}
+                                                      </span>
+                                                    </div>
+                                                    <div className="text-right">
+                                                      <div className="text-sm font-semibold text-gray-900 dark:text-white">
+                                                        {Number.parseFloat(
+                                                          token.balance,
+                                                        ).toLocaleString()}
+                                                      </div>
+                                                      <div className="text-xs text-green-600">
+                                                        Active
+                                                      </div>
+                                                    </div>
+                                                  </div>
+                                                ),
+                                              )}
+                                          </div>
+                                        </div>
+                                      )}
+
+                                    {(part as any).output.deployedTokens &&
+                                      (part as any).output.deployedTokens
+                                        .length > 0 && (
+                                        <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border">
+                                          <h4 className="font-semibold text-gray-900 dark:text-white mb-3">
+                                            🚀 Your Deployed Tokens
+                                          </h4>
+                                          <div className="space-y-2">
+                                            {(part as any).output.deployedTokens
+                                              .filter(
+                                                (token: any) =>
+                                                  token.hasBalance,
+                                              )
+                                              .slice(0, 5)
+                                              .map(
+                                                (token: any, index: number) => (
+                                                  <div
+                                                    key={`deployed-${token.contractAddress}-${index}`}
+                                                    className="flex items-center justify-between py-2 border-b border-gray-100 dark:border-gray-700 last:border-b-0"
+                                                  >
+                                                    <div className="flex items-center space-x-2">
+                                                      <div className="w-6 h-6 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
+                                                        <span className="text-white text-xs font-bold">
+                                                          {token.symbol.charAt(
+                                                            0,
+                                                          )}
+                                                        </span>
+                                                      </div>
+                                                      <div>
+                                                        <div className="font-medium text-gray-900 dark:text-white">
+                                                          {token.name}
+                                                        </div>
+                                                        <button
+                                                          type="button"
+                                                          onClick={() =>
+                                                            navigator.clipboard.writeText(
+                                                              token.contractAddress,
+                                                            )
+                                                          }
+                                                          className="text-xs text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer flex items-center space-x-1"
+                                                          title="Copy contract address"
+                                                        >
+                                                          <span>
+                                                            {token.contractAddress.slice(
+                                                              0,
+                                                              6,
+                                                            )}
+                                                            ...
+                                                            {token.contractAddress.slice(
+                                                              -4,
+                                                            )}
+                                                          </span>
+                                                          <svg
+                                                            className="w-2 h-2"
+                                                            fill="none"
+                                                            stroke="currentColor"
+                                                            viewBox="0 0 24 24"
+                                                          >
+                                                            <path
+                                                              strokeLinecap="round"
+                                                              strokeLinejoin="round"
+                                                              strokeWidth={2}
+                                                              d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                                                            />
+                                                          </svg>
+                                                        </button>
+                                                      </div>
+                                                    </div>
+                                                    <div className="text-right">
+                                                      <div className="text-sm font-semibold text-gray-900 dark:text-white">
+                                                        {Number.parseFloat(
+                                                          token.balance,
+                                                        ).toLocaleString()}
+                                                      </div>
+                                                      <div className="text-xs text-green-600">
+                                                        Active
+                                                      </div>
+                                                    </div>
+                                                  </div>
+                                                ),
+                                              )}
+                                          </div>
+                                        </div>
+                                      )}
+                                  </div>
+                                </div>
+                              </div>
+                            )
+                          }
+                          errorText={undefined}
+                        />
+                      )}
+                    </ToolContent>
+                  </Tool>
+                );
+              }
+
               if (type === 'tool-createToken') {
                 const { toolCallId, state } = part;
 

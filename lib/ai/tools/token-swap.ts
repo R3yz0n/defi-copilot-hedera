@@ -218,7 +218,8 @@ function calculatePriceImpact(amount: number, exchangeRate: number): number {
 
 // Tool to get token balances
 export const getTokenBalances = tool({
-  description: 'Get balances for all popular tokens in a wallet',
+  description:
+    'Get balances for popular tokens only (HBAR, USDC, USDT, etc.) in a wallet. Use this for general token balance checks, NOT for tokens the user has deployed themselves.',
   inputSchema: z.object({
     walletAddress: z
       .string()

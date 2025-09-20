@@ -172,3 +172,30 @@ export const stream = pgTable(
 );
 
 export type Stream = InferSelectModel<typeof stream>;
+
+export const deployedTokens = pgTable('DeployedTokens', {
+  id: uuid('id').primaryKey().notNull().defaultRandom(),
+  contractAddress: varchar('contractAddress', { length: 42 }).notNull(),
+  tokenName: varchar('tokenName', { length: 100 }).notNull(),
+  tokenSymbol: varchar('tokenSymbol', { length: 20 }).notNull(),
+  initialSupply: varchar('initialSupply', { length: 50 }).notNull(),
+  decimals: varchar('decimals', { length: 3 }).notNull().default('18'),
+  network: varchar('network', { length: 20 })
+    .notNull()
+    .default('hedera-testnet'),
+  transactionHash: varchar('transactionHash', { length: 66 }),
+  deployerAddress: varchar('deployerAddress', { length: 42 }).notNull(),
+  userId: uuid('userId')
+    .notNull()
+    .references(() => user.id),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+  deploymentStatus: varchar('deploymentStatus', {
+    enum: ['pending', 'success', 'failed'],
+  })
+    .notNull()
+    .default('pending'),
+  gasUsed: varchar('gasUsed', { length: 20 }),
+  gasPrice: varchar('gasPrice', { length: 20 }),
+});
+
+export type DeployedToken = InferSelectModel<typeof deployedTokens>;

@@ -4,7 +4,7 @@ import { getWalletBalances, getPortfolioSummary } from './get-wallet-balances';
 
 export const getWalletBalance = tool({
   description:
-    'Get wallet balances from Hedera Testnet by default, or optionally from multiple blockchain networks (Hedera Testnet, Ethereum Sepolia, Base Sepolia). Returns token balances for native currencies and popular ERC-20 tokens.',
+    'Get wallet balances for popular tokens only (HBAR, USDC, USDT, etc.) from Hedera Testnet by default, or optionally from multiple blockchain networks. Use this for general wallet balance checks of popular tokens, NOT for tokens the user has deployed themselves.',
   inputSchema: z.object({
     address: z
       .string()

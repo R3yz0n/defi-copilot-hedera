@@ -27,6 +27,7 @@ import {
   type DBMessage,
   type Chat,
   stream,
+  deployedTokens,
 } from './schema';
 import type { ArtifactKind } from '@/components/artifact';
 import { generateUUID } from '../utils';
@@ -570,6 +571,179 @@ export async function getStreamIdsByChatId({ chatId }: { chatId: string }) {
     throw new ChatSDKError(
       'bad_request:database',
       'Failed to get stream ids by chat id',
+    );
+  }
+}
+
+// Token deployment queries
+export async function saveDeployedToken({
+  contractAddress,
+  tokenName,
+  tokenSymbol,
+  initialSupply,
+  decimals,
+  network,
+  transactionHash,
+  deployerAddress,
+  userId,
+  deploymentStatus,
+  gasUsed,
+  gasPrice,
+}: {
+  contractAddress: string;
+  tokenName: string;
+  tokenSymbol: string;
+  initialSupply: string;
+  decimals: string;
+  network: string;
+  transactionHash?: string;
+  deployerAddress: string;
+  userId: string;
+  deploymentStatus: 'pending' | 'success' | 'failed';
+  gasUsed?: string;
+  gasPrice?: string;
+}) {
+  try {
+    return await db
+      .insert(deployedTokens)
+      .values({
+        contractAddress,
+        tokenName,
+        tokenSymbol,
+        initialSupply,
+        decimals,
+        network,
+        transactionHash,
+        deployerAddress,
+        userId,
+        deploymentStatus,
+        gasUsed,
+        gasPrice,
+        createdAt: new Date(),
+      })
+      .returning();
+  } catch (error) {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to save deployed token',
+    );
+  }
+}
+
+export async function updateDeployedTokenStatus({
+  contractAddress,
+  deploymentStatus,
+  transactionHash,
+  gasUsed,
+  gasPrice,
+}: {
+  contractAddress: string;
+  deploymentStatus: 'pending' | 'success' | 'failed';
+  transactionHash?: string;
+  gasUsed?: string;
+  gasPrice?: string;
+}) {
+  try {
+    return await db
+      .update(deployedTokens)
+      .set({
+        deploymentStatus,
+        transactionHash,
+        gasUsed,
+        gasPrice,
+      })
+      .where(eq(deployedTokens.contractAddress, contractAddress))
+      .returning();
+  } catch (error) {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to update deployed token status',
+    );
+  }
+}
+
+export async function getDeployedTokensByUserId({
+  userId,
+  limit = 50,
+  offset = 0,
+}: {
+  userId: string;
+  limit?: number;
+  offset?: number;
+}) {
+  try {
+    return await db
+      .select()
+      .from(deployedTokens)
+      .where(eq(deployedTokens.userId, userId))
+      .orderBy(desc(deployedTokens.createdAt))
+      .limit(limit)
+      .offset(offset);
+  } catch (error) {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to get deployed tokens by user id',
+    );
+  }
+}
+
+export async function getDeployedTokenByContractAddress({
+  contractAddress,
+}: {
+  contractAddress: string;
+}) {
+  try {
+    const [token] = await db
+      .select()
+      .from(deployedTokens)
+      .where(eq(deployedTokens.contractAddress, contractAddress))
+      .limit(1);
+    return token;
+  } catch (error) {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to get deployed token by contract address',
+    );
+  }
+}
+
+export async function getAllDeployedTokens({
+  limit = 100,
+  offset = 0,
+}: {
+  limit?: number;
+  offset?: number;
+} = {}) {
+  try {
+    return await db
+      .select()
+      .from(deployedTokens)
+      .orderBy(desc(deployedTokens.createdAt))
+      .limit(limit)
+      .offset(offset);
+  } catch (error) {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to get all deployed tokens',
+    );
+  }
+}
+
+export async function getDeployedTokensCountByUserId({
+  userId,
+}: {
+  userId: string;
+}) {
+  try {
+    const [result] = await db
+      .select({ count: count(deployedTokens.id) })
+      .from(deployedTokens)
+      .where(eq(deployedTokens.userId, userId));
+    return result?.count ?? 0;
+  } catch (error) {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to get deployed tokens count by user id',
     );
   }
 }

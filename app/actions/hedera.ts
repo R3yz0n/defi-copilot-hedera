@@ -1,10 +1,17 @@
 'use server';
 
+import { auth } from '@/app/(auth)/auth';
 import { createHederaAccount } from '@/lib/hedera/create-account';
 import {
   createHederaToken,
   type HederaTokenResult,
 } from '@/lib/hedera/create-token';
+import {
+  saveDeployedToken,
+  updateDeployedTokenStatus,
+  getDeployedTokensByUserId,
+} from '@/lib/db/queries';
+import { getDeployedTokensBalances } from '@/lib/token-balance-utils';
 
 /**
  * The function `createHederaAccountAction` creates a Hedera account and returns the account details or
@@ -87,6 +94,156 @@ export async function createHederaTokenAction(options?: {
       success: false,
       error: errorMessage,
       requiresCredentials,
+    };
+  }
+}
+
+/**
+ * Server action to save token deployment data to the database
+ */
+export async function saveTokenDeploymentAction({
+  contractAddress,
+  tokenName,
+  tokenSymbol,
+  initialSupply,
+  decimals,
+  network,
+  transactionHash,
+  deployerAddress,
+  deploymentStatus,
+  gasUsed,
+  gasPrice,
+}: {
+  contractAddress: string;
+  tokenName: string;
+  tokenSymbol: string;
+  initialSupply: string;
+  decimals: string;
+  network: string;
+  transactionHash?: string;
+  deployerAddress: string;
+  deploymentStatus: 'pending' | 'success' | 'failed';
+  gasUsed?: string;
+  gasPrice?: string;
+}) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return {
+        success: false,
+        error: 'User not authenticated',
+      };
+    }
+
+    const result = await saveDeployedToken({
+      contractAddress,
+      tokenName,
+      tokenSymbol,
+      initialSupply,
+      decimals,
+      network,
+      transactionHash,
+      deployerAddress,
+      userId: session.user.id,
+      deploymentStatus,
+      gasUsed,
+      gasPrice,
+    });
+
+    return {
+      success: true,
+      data: result,
+    };
+  } catch (error) {
+    console.error('❌ Error saving token deployment:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    };
+  }
+}
+
+/**
+ * Server action to update token deployment status
+ */
+export async function updateTokenDeploymentStatusAction({
+  contractAddress,
+  deploymentStatus,
+  transactionHash,
+  gasUsed,
+  gasPrice,
+}: {
+  contractAddress: string;
+  deploymentStatus: 'pending' | 'success' | 'failed';
+  transactionHash?: string;
+  gasUsed?: string;
+  gasPrice?: string;
+}) {
+  try {
+    const result = await updateDeployedTokenStatus({
+      contractAddress,
+      deploymentStatus,
+      transactionHash,
+      gasUsed,
+      gasPrice,
+    });
+
+    return {
+      success: true,
+      data: result,
+    };
+  } catch (error) {
+    console.error('❌ Error updating token deployment status:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    };
+  }
+}
+
+/**
+ * Server action to get deployed tokens with current wallet balances
+ */
+export async function getDeployedTokensWithBalancesAction({
+  walletAddress,
+  limit = 50,
+  offset = 0,
+}: {
+  walletAddress: string;
+  limit?: number;
+  offset?: number;
+}) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return {
+        success: false,
+        error: 'User not authenticated',
+      };
+    }
+
+    // Get deployed tokens from database
+    const deployedTokens = await getDeployedTokensByUserId({
+      userId: session.user.id,
+      limit,
+      offset,
+    });
+
+    // Get balances for each token
+    const tokensWithBalances = await getDeployedTokensBalances(
+      deployedTokens,
+      walletAddress,
+    );
+
+    return {
+      success: true,
+      data: tokensWithBalances,
+    };
+  } catch (error) {
+    console.error('❌ Error getting deployed tokens with balances:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error',
     };
   }
 }
