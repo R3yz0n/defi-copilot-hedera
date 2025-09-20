@@ -1,0 +1,299 @@
+/**
+ * MetaMask Liquidity Utilities
+ *
+ * Client-side functions for adding liquidity using MetaMask wallet
+ */
+
+import { createPublicClient, http, parseUnits, type Address } from 'viem';
+import { erc20TokenAbi } from '@/helpers/erc20TokenAbi';
+import { CHAINS } from '@/lib/constants';
+
+// Uniswap V2 Router ABI (minimal for addLiquidity)
+const uniswapV2RouterAbi = [
+  {
+    type: 'function',
+    name: 'addLiquidity',
+    inputs: [
+      { name: 'tokenA', type: 'address' },
+      { name: 'tokenB', type: 'address' },
+      { name: 'amountADesired', type: 'uint256' },
+      { name: 'amountBDesired', type: 'uint256' },
+      { name: 'amountAMin', type: 'uint256' },
+      { name: 'amountBMin', type: 'uint256' },
+      { name: 'to', type: 'address' },
+      { name: 'deadline', type: 'uint256' },
+    ],
+    outputs: [
+      { name: 'amountA', type: 'uint256' },
+      { name: 'amountB', type: 'uint256' },
+      { name: 'liquidity', type: 'uint256' },
+    ],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'factory',
+    inputs: [],
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+  },
+] as const;
+
+// Uniswap V2 Factory ABI (minimal for getPair)
+const uniswapV2FactoryAbi = [
+  {
+    type: 'function',
+    name: 'getPair',
+    inputs: [
+      { name: 'tokenA', type: 'address' },
+      { name: 'tokenB', type: 'address' },
+    ],
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+  },
+] as const;
+
+export interface MetaMaskLiquidityParams {
+  tokenA: {
+    address: string;
+    symbol: string;
+    decimals: number;
+  };
+  tokenB: {
+    address: string;
+    symbol: string;
+    decimals: number;
+  };
+  amountA: string; // Human readable amount
+  amountB: string; // Human readable amount
+  slippage: number; // Percentage (e.g., 0.5 for 0.5%)
+  deadline: number; // Minutes
+  routerAddress: string;
+  userAddress: string;
+  network: keyof typeof CHAINS;
+}
+
+export interface MetaMaskLiquidityResult {
+  success: boolean;
+  transactionHash?: string;
+  amountAUsed?: string;
+  amountBUsed?: string;
+  liquidityReceived?: string;
+  pairAddress?: string;
+  error?: string;
+}
+
+/**
+ * Check if user has sufficient allowance for both tokens
+ */
+export async function checkTokenAllowancesMetaMask(
+  tokenAAddress: string,
+  tokenBAddress: string,
+  routerAddress: string,
+  userAddress: string,
+  amountA: bigint,
+  amountB: bigint,
+  network: keyof typeof CHAINS = 'hedera-testnet',
+): Promise<{ tokenA: bigint; tokenB: bigint; needsApproval: boolean }> {
+  const networkConfig = CHAINS[network];
+  const publicClient = createPublicClient({
+    chain: {
+      id: networkConfig.id,
+      name: networkConfig.name,
+      network: networkConfig.network,
+      nativeCurrency: networkConfig.nativeCurrency,
+      rpcUrls: {
+        default: { http: networkConfig.rpcUrls.default },
+        public: { http: networkConfig.rpcUrls.public },
+      },
+    },
+    transport: http(networkConfig.rpcUrls.default[0]),
+  });
+
+  const [allowanceA, allowanceB] = await Promise.all([
+    publicClient.readContract({
+      address: tokenAAddress as Address,
+      abi: erc20TokenAbi,
+      functionName: 'allowance',
+      args: [userAddress as Address, routerAddress as Address],
+    }),
+    publicClient.readContract({
+      address: tokenBAddress as Address,
+      abi: erc20TokenAbi,
+      functionName: 'allowance',
+      args: [userAddress as Address, routerAddress as Address],
+    }),
+  ]);
+
+  const needsApproval =
+    (allowanceA as bigint) < amountA || (allowanceB as bigint) < amountB;
+
+  return {
+    tokenA: allowanceA as bigint,
+    tokenB: allowanceB as bigint,
+    needsApproval,
+  };
+}
+
+/**
+ * Get pair address for two tokens
+ */
+export async function getPairAddressMetaMask(
+  tokenAAddress: string,
+  tokenBAddress: string,
+  routerAddress: string,
+  network: keyof typeof CHAINS = 'hedera-testnet',
+): Promise<string | null> {
+  const networkConfig = CHAINS[network];
+  const publicClient = createPublicClient({
+    chain: {
+      id: networkConfig.id,
+      name: networkConfig.name,
+      network: networkConfig.network,
+      nativeCurrency: networkConfig.nativeCurrency,
+      rpcUrls: {
+        default: { http: networkConfig.rpcUrls.default },
+        public: { http: networkConfig.rpcUrls.public },
+      },
+    },
+    transport: http(networkConfig.rpcUrls.default[0]),
+  });
+
+  try {
+    const factoryAddress = await publicClient.readContract({
+      address: routerAddress as Address,
+      abi: uniswapV2RouterAbi,
+      functionName: 'factory',
+    });
+
+    const pairAddress = await publicClient.readContract({
+      address: factoryAddress as Address,
+      abi: uniswapV2FactoryAbi,
+      functionName: 'getPair',
+      args: [tokenAAddress as Address, tokenBAddress as Address],
+    });
+
+    return pairAddress as string;
+  } catch (error) {
+    console.error('Failed to get pair address:', error);
+    return null;
+  }
+}
+
+/**
+ * Prepare liquidity addition data for MetaMask execution
+ */
+export function prepareLiquidityData(params: MetaMaskLiquidityParams) {
+  const {
+    tokenA,
+    tokenB,
+    amountA,
+    amountB,
+    slippage,
+    deadline,
+    routerAddress,
+    userAddress,
+  } = params;
+
+  // Convert human readable amounts to wei
+  const amountADesired = parseUnits(amountA, tokenA.decimals);
+  const amountBDesired = parseUnits(amountB, tokenB.decimals);
+
+  // Calculate minimum amounts based on slippage
+  const slippageMultiplier = BigInt(Math.floor((100 - slippage) * 100)); // Convert to basis points
+  const amountAMin = (amountADesired * slippageMultiplier) / BigInt(10000);
+  const amountBMin = (amountBDesired * slippageMultiplier) / BigInt(10000);
+
+  // Calculate deadline
+  const deadlineTimestamp = BigInt(
+    Math.floor(Date.now() / 1000) + deadline * 60,
+  );
+
+  return {
+    amountADesired,
+    amountBDesired,
+    amountAMin,
+    amountBMin,
+    deadlineTimestamp,
+    // Contract call data for addLiquidity
+    contractCall: {
+      address: routerAddress as Address,
+      abi: uniswapV2RouterAbi,
+      functionName: 'addLiquidity',
+      args: [
+        tokenA.address as Address,
+        tokenB.address as Address,
+        amountADesired,
+        amountBDesired,
+        amountAMin,
+        amountBMin,
+        userAddress as Address,
+        deadlineTimestamp,
+      ],
+    },
+    // Approval data for both tokens
+    approvals: [
+      {
+        address: tokenA.address as Address,
+        abi: erc20TokenAbi,
+        functionName: 'approve',
+        args: [routerAddress as Address, amountADesired],
+      },
+      {
+        address: tokenB.address as Address,
+        abi: erc20TokenAbi,
+        functionName: 'approve',
+        args: [routerAddress as Address, amountBDesired],
+      },
+    ],
+  };
+}
+
+/**
+ * Generate MetaMask transaction instructions
+ */
+export function generateMetaMaskInstructions(params: MetaMaskLiquidityParams) {
+  const liquidityData = prepareLiquidityData(params);
+
+  return {
+    steps: [
+      {
+        step: 1,
+        title: 'Approve Token A',
+        description: `Approve ${params.tokenA.symbol} for Uniswap V2 Router`,
+        contractAddress: params.tokenA.address,
+        functionName: 'approve',
+        args: [params.routerAddress, liquidityData.amountADesired.toString()],
+        amount: `${params.amountA} ${params.tokenA.symbol}`,
+      },
+      {
+        step: 2,
+        title: 'Approve Token B',
+        description: `Approve ${params.tokenB.symbol} for Uniswap V2 Router`,
+        contractAddress: params.tokenB.address,
+        functionName: 'approve',
+        args: [params.routerAddress, liquidityData.amountBDesired.toString()],
+        amount: `${params.amountB} ${params.tokenB.symbol}`,
+      },
+      {
+        step: 3,
+        title: 'Add Liquidity',
+        description: `Add liquidity to ${params.tokenA.symbol}/${params.tokenB.symbol} pool`,
+        contractAddress: params.routerAddress,
+        functionName: 'addLiquidity',
+        args: [
+          params.tokenA.address,
+          params.tokenB.address,
+          liquidityData.amountADesired.toString(),
+          liquidityData.amountBDesired.toString(),
+          liquidityData.amountAMin.toString(),
+          liquidityData.amountBMin.toString(),
+          params.userAddress,
+          liquidityData.deadlineTimestamp.toString(),
+        ],
+        amount: `${params.amountA} ${params.tokenA.symbol} + ${params.amountB} ${params.tokenB.symbol}`,
+      },
+    ],
+    liquidityData,
+  };
+}

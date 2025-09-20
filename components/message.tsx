@@ -21,6 +21,7 @@ import { WalletBalanceDisplay } from './wallet-balance-display';
 import { SwapResult, TokenSwapResult } from './swap-result';
 import { TokenCreationResult } from './token-creation-result';
 import { LiquidityResult } from './liquidity-result';
+import { MetaMaskLiquidity } from './metamask-liquidity';
 import equal from 'fast-deep-equal';
 import { cn, sanitizeText } from '@/lib/utils';
 import { Button } from './ui/button';
@@ -700,13 +701,44 @@ const PurePreviewMessage = ({
                               <div className="p-2 text-red-500 rounded border">
                                 Error: {String(part.output.error)}
                               </div>
+                            ) : part.output.requiresMetaMask ? (
+                              <div className="space-y-4">
+                                <div className="p-4 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950/20 dark:to-purple-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                                  <div className="mb-4">
+                                    <div className="prose dark:prose-invert max-w-none">
+                                      <div
+                                        dangerouslySetInnerHTML={{
+                                          __html: sanitizeText(
+                                            part.output.message,
+                                          ),
+                                        }}
+                                      />
+                                    </div>
+                                  </div>
+                                  <MetaMaskLiquidity
+                                    instructions={part.output.instructions}
+                                    liquidityData={part.output.liquidityData}
+                                    onComplete={(result) => {
+                                      console.log(
+                                        'Liquidity addition completed:',
+                                        result,
+                                      );
+                                    }}
+                                  />
+                                </div>
+                              </div>
                             ) : (
                               <LiquidityResult
-                                success={part.output.success}
-                                requiresFrontend={part.output.requiresFrontend}
-                                liquidityConfig={part.output.liquidityConfig}
-                                message={part.output.message}
-                                error={part.output.error}
+                                success={(part.output as any).success}
+                                requiresFrontend={
+                                  (part.output as any).requiresFrontend || false
+                                }
+                                liquidityConfig={
+                                  (part.output as any).liquidityConfig ||
+                                  undefined
+                                }
+                                message={(part.output as any).message}
+                                error={(part.output as any).error}
                               />
                             )
                           }

@@ -118,30 +118,19 @@ function LiquidityAddition({ liquidityConfig }: LiquidityAdditionProps) {
 
     setIsAdding(true);
     try {
-      // Simulate liquidity addition for demo
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-
-      const result = {
-        success: true,
-        transactionHash: `0x${Math.random().toString(16).substr(2, 64)}`,
-        liquidityTokenAddress: `0x${Math.random().toString(16).substr(2, 40)}`,
-        liquidityAmount: (
-          Number.parseFloat(formData.amountA) +
-          Number.parseFloat(formData.amountB)
-        ).toString(),
-        tokenA: formData.tokenA,
-        tokenB: formData.tokenB,
-        amountA: formData.amountA,
-        amountB: formData.amountB,
-        poolAddress: `0x${Math.random().toString(16).substr(2, 40)}`,
-        timestamp: new Date().toISOString(),
-      };
-
-      setLiquidityResult(result);
+      // Get private key from wallet (this would need to be implemented securely)
+      // For now, we'll show a message that private key is required
       toast({
-        type: 'success',
-        description: 'Liquidity added successfully!',
+        type: 'error',
+        description:
+          'Private key required for blockchain transactions. Please use the AI chat to add liquidity.',
       });
+
+      // Redirect to chat with liquidity command
+      const liquidityCommand = `Add liquidity: ${formData.tokenA.symbol} (${formData.amountA}) and ${formData.tokenB.symbol} (${formData.amountB}) with ${formData.slippage}% slippage`;
+
+      // You could implement a redirect to chat here
+      console.log('Liquidity command:', liquidityCommand);
     } catch (error: any) {
       console.error('Liquidity addition error:', error);
       toast({
