@@ -145,9 +145,16 @@ function TokenSwap({ swapConfig }: TokenSwapProps) {
       // Simulate token swap for demo
       await new Promise((resolve) => setTimeout(resolve, 2000));
 
+      // Generate deterministic values to avoid hydration mismatches
+      const hashSeed = `${formData.tokenIn}-${formData.tokenOut}-${formData.amountIn}`;
+      const hash = Array.from(hashSeed).reduce((acc, char) => {
+        const newAcc = (acc << 5) - acc + char.charCodeAt(0);
+        return newAcc & newAcc;
+      }, 0);
+
       const result = {
         success: true,
-        transactionHash: `0x${Math.random().toString(16).substr(2, 64)}`,
+        transactionHash: `0x${Math.abs(hash).toString(16).padStart(64, '0')}`,
         tokenIn: formData.tokenIn,
         tokenOut: formData.tokenOut,
         amountIn: formData.amountIn,
@@ -155,8 +162,8 @@ function TokenSwap({ swapConfig }: TokenSwapProps) {
         exchangeRate:
           Number.parseFloat(formData.amountOut) /
           Number.parseFloat(formData.amountIn),
-        priceImpact: Math.random() * 0.5, // Random price impact between 0-0.5%
-        gasUsed: Math.floor(Math.random() * 100000) + 50000,
+        priceImpact: (Math.abs(hash) % 50) / 100, // Deterministic price impact between 0-0.5%
+        gasUsed: (Math.abs(hash) % 100000) + 50000,
         timestamp: new Date().toISOString(),
       };
 

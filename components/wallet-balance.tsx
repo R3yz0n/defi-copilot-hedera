@@ -9,7 +9,6 @@ interface WalletBalanceData {
   balanceWei: string;
   currency: string;
   network: string;
-  timestamp: string;
   error?: string;
 }
 
@@ -19,7 +18,6 @@ const SAMPLE: WalletBalanceData = {
   balanceWei: '1234567890000000000',
   currency: 'HBAR',
   network: 'Hedera Testnet',
-  timestamp: new Date().toISOString(),
 };
 
 export function WalletBalance({
@@ -35,7 +33,6 @@ export function WalletBalance({
     balanceWei: walletBalance?.balanceWei || '0',
     currency: walletBalance?.currency || 'Unknown',
     network: walletBalance?.network || 'Unknown Network',
-    timestamp: walletBalance?.timestamp || new Date().toISOString(),
     error: walletBalance?.error,
   };
   const formatBalance = (balance: number | undefined | null): string => {

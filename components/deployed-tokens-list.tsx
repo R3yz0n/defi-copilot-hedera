@@ -31,7 +31,6 @@ interface DeployedToken {
   network: string;
   transactionHash?: string;
   deployerAddress: string;
-  createdAt: string;
   deploymentStatus: 'pending' | 'success' | 'failed';
   gasUsed?: string;
   gasPrice?: string;
@@ -89,7 +88,6 @@ export function DeployedTokensList({
               decimals: balance.decimals.toString(),
               network: balance.network,
               deployerAddress: '', // Not available in balance data
-              createdAt: new Date().toISOString(), // Not available in balance data
               deploymentStatus: 'success' as const,
             })),
           );

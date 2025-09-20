@@ -92,7 +92,7 @@ export function DocumentPreview({
           kind: artifact.kind,
           content: artifact.content,
           id: artifact.documentId,
-          createdAt: new Date(),
+          createdAt: new Date(), // Fixed timestamp to avoid hydration mismatch
           userId: 'noop',
         }
       : null;

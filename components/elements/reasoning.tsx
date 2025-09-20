@@ -66,6 +66,9 @@ export const Reasoning = memo(
 
     // Track duration when streaming starts and ends
     useEffect(() => {
+      // Only run on client side to avoid hydration mismatches
+      if (typeof window === 'undefined') return;
+
       if (isStreaming) {
         if (startTime === null) {
           setStartTime(Date.now());

@@ -2,6 +2,7 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import { createPublicClient, http, formatEther } from 'viem';
 import { hederaTestnet } from '@reown/appkit/networks';
+import { serializeBigInt } from '@/lib/utils';
 
 // Popular tokens configuration
 const POPULAR_TOKENS = {
@@ -239,12 +240,16 @@ export const getTokenBalances = tool({
         address: walletAddress as `0x${string}`,
       });
 
+      // Convert BigInt to string to avoid serialization issues
+      const hbarBalanceFormatted = formatEther(hbarBalance);
+      const hbarBalanceNumber = Number(hbarBalanceFormatted);
+
       balances.push({
         symbol: 'HBAR',
         name: 'Hedera Hashgraph',
-        balance: Number(formatEther(hbarBalance)),
-        balanceFormatted: Number(formatEther(hbarBalance)).toFixed(6),
-        usdValue: Number(formatEther(hbarBalance)) * POPULAR_TOKENS.HBAR.price,
+        balance: hbarBalanceNumber,
+        balanceFormatted: hbarBalanceNumber.toFixed(6),
+        usdValue: hbarBalanceNumber * POPULAR_TOKENS.HBAR.price,
         address: POPULAR_TOKENS.HBAR.address,
         decimals: POPULAR_TOKENS.HBAR.decimals,
       });
@@ -277,7 +282,7 @@ export const getTokenBalances = tool({
         0,
       );
 
-      return {
+      const result = {
         success: true,
         walletAddress,
         balances,
@@ -285,6 +290,9 @@ export const getTokenBalances = tool({
         network: 'Hedera Testnet',
         timestamp: new Date().toISOString(),
       };
+
+      // Serialize any BigInt values to prevent JSON serialization errors
+      return serializeBigInt(result);
     } catch (error) {
       console.error('Get token balances error:', error);
       return {

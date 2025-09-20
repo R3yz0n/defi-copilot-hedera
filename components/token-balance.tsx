@@ -90,23 +90,27 @@ export function TokenBalanceCard({
 
     setIsLoading(true);
     try {
-      // Simulate fetching balances for each token
-      const mockBalances: TokenBalance[] = POPULAR_TOKENS.map((token) => {
-        const balance = Math.random() * 1000;
-        const usdValue = balance * token.price;
-        const priceChange24h = (Math.random() - 0.5) * 10; // -5% to +5%
+      // Simulate fetching balances for each token with deterministic values
+      const mockBalances: TokenBalance[] = POPULAR_TOKENS.map(
+        (token, index) => {
+          // Use token symbol as seed for deterministic values
+          const seed = token.symbol.charCodeAt(0) + index;
+          const balance = (seed % 1000) + 100; // Balance between 100-1099
+          const usdValue = balance * token.price;
+          const priceChange24h = ((seed % 100) - 50) / 10; // -5% to +4.9%
 
-        return {
-          symbol: token.symbol,
-          name: token.name,
-          balance,
-          balanceFormatted: balance.toFixed(6),
-          usdValue,
-          priceChange24h,
-          logo: token.logo,
-          color: token.color,
-        };
-      });
+          return {
+            symbol: token.symbol,
+            name: token.name,
+            balance,
+            balanceFormatted: balance.toFixed(6),
+            usdValue,
+            priceChange24h,
+            logo: token.logo,
+            color: token.color,
+          };
+        },
+      );
 
       setBalances(mockBalances);
 
@@ -267,8 +271,10 @@ export function TokenBalanceCompact({ className }: { className?: string }) {
     setIsLoading(true);
     try {
       const mockBalances: TokenBalance[] = POPULAR_TOKENS.slice(0, 3).map(
-        (token) => {
-          const balance = Math.random() * 1000;
+        (token, index) => {
+          // Use token symbol as seed for deterministic values
+          const seed = token.symbol.charCodeAt(0) + index;
+          const balance = (seed % 1000) + 100; // Balance between 100-1099
           const usdValue = balance * token.price;
 
           return {

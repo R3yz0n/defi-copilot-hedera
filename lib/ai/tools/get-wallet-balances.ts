@@ -139,23 +139,27 @@ async function getBalancesForChain(
           args: [walletAddress as `0x${string}`],
         })) as bigint;
 
+        // Convert BigInt to string to avoid serialization issues
+        const balanceString = balance.toString();
+        const formattedBalance = (() => {
+          try {
+            return formatUnits(balance, token.decimals) || '0';
+          } catch (error) {
+            console.error(
+              `Failed to format balance for token ${token.symbol}:`,
+              error,
+            );
+            return '0';
+          }
+        })();
+
         balances.push({
           address: token.address,
           symbol: token.symbol,
           name: token.name,
           decimals: token.decimals,
-          balance: balance.toString(),
-          formattedBalance: (() => {
-            try {
-              return formatUnits(balance, token.decimals) || '0';
-            } catch (error) {
-              console.error(
-                `Failed to format balance for token ${token.symbol}:`,
-                error,
-              );
-              return '0';
-            }
-          })(),
+          balance: balanceString,
+          formattedBalance: formattedBalance,
           isNative: false,
         });
       } catch (error) {

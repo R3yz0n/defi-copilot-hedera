@@ -1,6 +1,7 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import { getWalletBalances, getPortfolioSummary } from './get-wallet-balances';
+import { serializeBigInt } from '@/lib/utils';
 
 export const getWalletBalance = tool({
   description:
@@ -34,7 +35,7 @@ export const getWalletBalance = tool({
 
       const portfolioSummary = getPortfolioSummary(balances);
 
-      return {
+      const result = {
         success: true,
         walletAddress: address,
         portfolioSummary,
@@ -52,6 +53,9 @@ export const getWalletBalance = tool({
         })),
         timestamp: new Date().toISOString(),
       };
+
+      // Serialize any BigInt values to prevent JSON serialization errors
+      return serializeBigInt(result);
     } catch (error: any) {
       console.error('Error fetching wallet balances:', error);
       return {

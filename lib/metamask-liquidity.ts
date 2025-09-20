@@ -210,11 +210,11 @@ export function prepareLiquidityData(params: MetaMaskLiquidityParams) {
   );
 
   return {
-    amountADesired,
-    amountBDesired,
-    amountAMin,
-    amountBMin,
-    deadlineTimestamp,
+    amountADesired: amountADesired.toString(),
+    amountBDesired: amountBDesired.toString(),
+    amountAMin: amountAMin.toString(),
+    amountBMin: amountBMin.toString(),
+    deadlineTimestamp: deadlineTimestamp.toString(),
     // Contract call data for addLiquidity
     contractCall: {
       address: routerAddress as Address,
@@ -223,12 +223,12 @@ export function prepareLiquidityData(params: MetaMaskLiquidityParams) {
       args: [
         tokenA.address as Address,
         tokenB.address as Address,
-        amountADesired,
-        amountBDesired,
-        amountAMin,
-        amountBMin,
+        amountADesired.toString(),
+        amountBDesired.toString(),
+        amountAMin.toString(),
+        amountBMin.toString(),
         userAddress as Address,
-        deadlineTimestamp,
+        deadlineTimestamp.toString(),
       ],
     },
     // Approval data for both tokens
@@ -237,13 +237,13 @@ export function prepareLiquidityData(params: MetaMaskLiquidityParams) {
         address: tokenA.address as Address,
         abi: erc20TokenAbi,
         functionName: 'approve',
-        args: [routerAddress as Address, amountADesired],
+        args: [routerAddress as Address, amountADesired.toString()],
       },
       {
         address: tokenB.address as Address,
         abi: erc20TokenAbi,
         functionName: 'approve',
-        args: [routerAddress as Address, amountBDesired],
+        args: [routerAddress as Address, amountBDesired.toString()],
       },
     ],
   };
@@ -263,7 +263,7 @@ export function generateMetaMaskInstructions(params: MetaMaskLiquidityParams) {
         description: `Approve ${params.tokenA.symbol} for Uniswap V2 Router`,
         contractAddress: params.tokenA.address,
         functionName: 'approve',
-        args: [params.routerAddress, liquidityData.amountADesired.toString()],
+        args: [params.routerAddress, liquidityData.amountADesired],
         amount: `${params.amountA} ${params.tokenA.symbol}`,
       },
       {
@@ -272,7 +272,7 @@ export function generateMetaMaskInstructions(params: MetaMaskLiquidityParams) {
         description: `Approve ${params.tokenB.symbol} for Uniswap V2 Router`,
         contractAddress: params.tokenB.address,
         functionName: 'approve',
-        args: [params.routerAddress, liquidityData.amountBDesired.toString()],
+        args: [params.routerAddress, liquidityData.amountBDesired],
         amount: `${params.amountB} ${params.tokenB.symbol}`,
       },
       {
@@ -284,12 +284,12 @@ export function generateMetaMaskInstructions(params: MetaMaskLiquidityParams) {
         args: [
           params.tokenA.address,
           params.tokenB.address,
-          liquidityData.amountADesired.toString(),
-          liquidityData.amountBDesired.toString(),
-          liquidityData.amountAMin.toString(),
-          liquidityData.amountBMin.toString(),
+          liquidityData.amountADesired,
+          liquidityData.amountBDesired,
+          liquidityData.amountAMin,
+          liquidityData.amountBMin,
           params.userAddress,
-          liquidityData.deadlineTimestamp.toString(),
+          liquidityData.deadlineTimestamp,
         ],
         amount: `${params.amountA} ${params.tokenA.symbol} + ${params.amountB} ${params.tokenB.symbol}`,
       },

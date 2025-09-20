@@ -1,6 +1,7 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import { generateMetaMaskInstructions } from '@/lib/metamask-liquidity';
+import { serializeBigInt } from '@/lib/utils';
 
 export const addLiquidity = tool({
   description:
@@ -83,7 +84,7 @@ export const addLiquidity = tool({
         network,
       });
 
-      return {
+      const result = {
         success: true,
         requiresMetaMask: true,
         message: `🚀 **MetaMask Liquidity Addition Ready!**
@@ -114,6 +115,9 @@ ${instructions.steps
         instructions: instructions.steps,
         liquidityData: instructions.liquidityData,
       };
+
+      // Serialize any BigInt values to prevent JSON serialization errors
+      return serializeBigInt(result);
     } catch (error: any) {
       console.error('❌ Error in addLiquidity tool:', error);
 

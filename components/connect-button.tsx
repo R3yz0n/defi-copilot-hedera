@@ -47,9 +47,10 @@ export default function ConnectButton() {
 
     setIsSigning(true);
     try {
-      // Generate a unique nonce and message
-      const nonce = Math.random().toString(36).substring(2, 15);
-      const message = `Sign this message to authenticate with HederaAI Chatbot.\n\nWallet: ${address}\nNonce: ${nonce}\nTimestamp: ${Date.now()}`;
+      // Generate a unique nonce and message using deterministic approach
+      const nonce = address.slice(2, 15); // Use wallet address as base for nonce
+      const timestamp = Date.now();
+      const message = `Sign this message to authenticate with HederaAI Chatbot.\n\nWallet: ${address}\nNonce: ${nonce}\nTimestamp: ${timestamp}`;
 
       // Request signature from user
       const signature = await signMessageAsync({

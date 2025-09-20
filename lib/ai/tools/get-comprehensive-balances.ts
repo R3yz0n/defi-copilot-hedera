@@ -6,6 +6,7 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import { getWalletBalances } from '@/lib/ai/tools/get-wallet-balances';
 import { getDeployedTokensWithBalancesAction } from '@/app/actions/hedera';
+import { serializeBigInt } from '@/lib/utils';
 
 export const getComprehensiveBalances = tool({
   description:
@@ -144,7 +145,8 @@ ${results.deployedTokens
 }${results.summary.tokensWithBalance === 0 ? 'No active tokens found. Start by creating your first token!' : 'Your portfolio looks great! All tokens are active and ready.'}`;
       }
 
-      return results;
+      // Serialize any BigInt values to prevent JSON serialization errors
+      return serializeBigInt(results);
     } catch (error) {
       console.error('Error in getComprehensiveBalances tool:', error);
       return {
