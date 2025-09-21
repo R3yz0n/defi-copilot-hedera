@@ -1,17 +1,17 @@
 'use client';
-
 import { toast } from '@/components/toast';
 import { Button } from '@/components/ui/button';
+import {
+  clearWalletAddress,
+  setAuthenticated,
+  setWalletAddress,
+} from '@/lib/store/features/userAccountDetailsSlice';
+import { useAppDispatch, useAppSelector } from '@/lib/store/hooks';
+import { CopyIcon } from 'lucide-react';
 import { signIn, signOut, useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAccount, useDisconnect, useSignMessage } from 'wagmi';
-import { useAppDispatch, useAppSelector } from '@/lib/store/hooks';
-import {
-  setWalletAddress,
-  clearWalletAddress,
-  setAuthenticated,
-} from '@/lib/store/features/userAccountDetailsSlice';
 
 export default function ConnectButton() {
   const { address, isConnected } = useAccount();
@@ -51,16 +51,23 @@ export default function ConnectButton() {
   // Auto-trigger sign message when wallet connects (only if not already authenticated)
   useEffect(() => {
     if (
-      isConnected && 
-      address && 
-      !isAuthenticated && 
-      !isSigning && 
+      isConnected &&
+      address &&
+      !isAuthenticated &&
+      !isSigning &&
       sessionStatus !== 'loading' &&
       session?.user?.type !== 'wallet'
     ) {
       handleWalletSignIn();
     }
-  }, [isConnected, address, isAuthenticated, isSigning, sessionStatus, session]);
+  }, [
+    isConnected,
+    address,
+    isAuthenticated,
+    isSigning,
+    sessionStatus,
+    session,
+  ]);
 
   const handleWalletSignIn = async () => {
     if (!isConnected || !address) {
@@ -141,11 +148,24 @@ export default function ConnectButton() {
   };
 
   if (isConnected) {
+    const handleCopyAddress = () => {
+      if (address) {
+        navigator.clipboard.writeText(address);
+        toast({
+          type: 'success',
+          description: 'Address copied to clipboard!',
+        });
+      }
+    };
+
     return (
       <div className="flex items-center gap-2">
         <span className="text-sm text-muted-foreground">
           {address?.slice(0, 6)}...{address?.slice(-4)}
         </span>
+        <Button variant="ghost" size="icon" onClick={handleCopyAddress}>
+          <CopyIcon className="size-4" />
+        </Button>
         {isSigning ? (
           <span className="text-xs text-muted-foreground">Signing...</span>
         ) : isAuthenticated ? (

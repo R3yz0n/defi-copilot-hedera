@@ -32,11 +32,15 @@ export async function checkTokenApproval({
 }): Promise<{ hasApproval: boolean; currentAllowance: string }> {
   try {
     // Convert chain ID to chain key
-    const chainKey = chainId === 296 ? 'hedera-testnet' : 
-                    chainId === 1 ? 'ethereum-sepolia' : 
-                    chainId === 84532 ? 'base-sepolia' : 
-                    `chain-${chainId}`;
-    
+    const chainKey =
+      chainId === 296
+        ? 'hedera-testnet'
+        : chainId === 1
+          ? 'ethereum-sepolia'
+          : chainId === 84532
+            ? 'base-sepolia'
+            : `chain-${chainId}`;
+
     const chainConfig = CHAINS[chainKey];
     if (!chainConfig) {
       throw new Error(`Unsupported chain: ${chainId} (key: ${chainKey})`);
@@ -85,11 +89,15 @@ export async function getTokenAllowance({
 }): Promise<string> {
   try {
     // Convert chain ID to chain key
-    const chainKey = chainId === 296 ? 'hedera-testnet' : 
-                    chainId === 1 ? 'ethereum-sepolia' : 
-                    chainId === 84532 ? 'base-sepolia' : 
-                    `chain-${chainId}`;
-    
+    const chainKey =
+      chainId === 296
+        ? 'hedera-testnet'
+        : chainId === 1
+          ? 'ethereum-sepolia'
+          : chainId === 84532
+            ? 'base-sepolia'
+            : `chain-${chainId}`;
+
     const chainConfig = CHAINS[chainKey];
     if (!chainConfig) {
       throw new Error(`Unsupported chain: ${chainId} (key: ${chainKey})`);
@@ -142,11 +150,15 @@ export async function checkMultipleTokenApprovals({
 > {
   try {
     // Convert chain ID to chain key
-    const chainKey = chainId === 296 ? 'hedera-testnet' : 
-                    chainId === 1 ? 'ethereum-sepolia' : 
-                    chainId === 84532 ? 'base-sepolia' : 
-                    `chain-${chainId}`;
-    
+    const chainKey =
+      chainId === 296
+        ? 'hedera-testnet'
+        : chainId === 1
+          ? 'ethereum-sepolia'
+          : chainId === 84532
+            ? 'base-sepolia'
+            : `chain-${chainId}`;
+
     const chainConfig = CHAINS[chainKey];
     if (!chainConfig) {
       throw new Error(`Unsupported chain: ${chainId} (key: ${chainKey})`);
