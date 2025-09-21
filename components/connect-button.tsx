@@ -2,7 +2,7 @@
 
 import { toast } from '@/components/toast';
 import { Button } from '@/components/ui/button';
-import { signIn, signOut } from 'next-auth/react';
+import { signIn, signOut, useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAccount, useDisconnect, useSignMessage } from 'wagmi';
@@ -17,6 +17,7 @@ export default function ConnectButton() {
   const { address, isConnected } = useAccount();
   const { disconnect } = useDisconnect();
   const { signMessageAsync } = useSignMessage();
+  const { data: session, status: sessionStatus } = useSession();
   const dispatch = useAppDispatch();
   const router = useRouter();
   const isAuthenticated = useAppSelector(
@@ -24,21 +25,42 @@ export default function ConnectButton() {
   );
   const [isSigning, setIsSigning] = useState(false);
 
+  // Sync Redux state with NextAuth session on mount and session changes
+  useEffect(() => {
+    if (sessionStatus === 'loading') return; // Wait for session to load
+
+    if (session?.user?.type === 'wallet' && session.user.walletAddress) {
+      // User is authenticated via wallet, sync Redux state
+      dispatch(setWalletAddress(session.user.walletAddress));
+      dispatch(setAuthenticated(true));
+    } else if (sessionStatus === 'unauthenticated') {
+      // No session, clear Redux state
+      dispatch(clearWalletAddress());
+    }
+  }, [session, sessionStatus, dispatch]);
+
   // Update Redux store when wallet connects/disconnects
   useEffect(() => {
     if (isConnected && address) {
       dispatch(setWalletAddress(address));
-    } else {
+    } else if (!isConnected) {
       dispatch(clearWalletAddress());
     }
   }, [isConnected, address, dispatch]);
 
-  // Auto-trigger sign message when wallet connects
+  // Auto-trigger sign message when wallet connects (only if not already authenticated)
   useEffect(() => {
-    if (isConnected && address && !isAuthenticated && !isSigning) {
+    if (
+      isConnected && 
+      address && 
+      !isAuthenticated && 
+      !isSigning && 
+      sessionStatus !== 'loading' &&
+      session?.user?.type !== 'wallet'
+    ) {
       handleWalletSignIn();
     }
-  }, [isConnected, address, isAuthenticated, isSigning]);
+  }, [isConnected, address, isAuthenticated, isSigning, sessionStatus, session]);
 
   const handleWalletSignIn = async () => {
     if (!isConnected || !address) {
