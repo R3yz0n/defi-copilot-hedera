@@ -45,7 +45,7 @@ const POPULAR_TOKENS = {
 
 export const tokenSwap = tool({
   description:
-    'Swap tokens on Hedera network. Supports popular tokens like HBAR, USDC, USDT, DAI, and WETH.',
+    'Swap tokens on Hedera network. Supports popular tokens like HBAR, USDC, USDT, DAI, and WETH. ONLY use this when users explicitly ask to "swap tokens", "exchange tokens", "trade tokens", "convert tokens", or specifically mention wanting to swap between tokens. Do NOT use this tool for general token operations or when users are just asking about tokens.',
   inputSchema: z.object({
     fromToken: z
       .string()
@@ -136,29 +136,19 @@ export const tokenSwap = tool({
       // Simulate the swap transaction
       const transactionHash = `0x${Math.random().toString(16).substring(2, 66)}`;
 
+      // Return the swap component for frontend rendering
       return {
         success: true,
-        transactionHash,
-        fromToken: {
-          symbol: fromTokenInfo.symbol,
-          name: fromTokenInfo.name,
-          amount: amount,
-          address: fromTokenInfo.address,
+        requiresFrontend: true,
+        component: 'Swap',
+        message: `I've prepared the swap interface for you to exchange ${amount} ${fromToken} → ${toToken}. The swap component will load all your tokens from localStorage and allow you to perform the exchange through MetaMask.`,
+        swapConfig: {
+          fromToken: fromTokenInfo.symbol,
+          toToken: toTokenInfo.symbol,
+          amount: amount.toString(),
+          slippage,
+          network: 'Hedera Testnet',
         },
-        toToken: {
-          symbol: toTokenInfo.symbol,
-          name: toTokenInfo.name,
-          amount: outputAmount,
-          address: toTokenInfo.address,
-        },
-        exchangeRate,
-        priceImpact,
-        minimumReceived,
-        slippage,
-        gasEstimate,
-        network: 'Hedera Testnet',
-        timestamp: new Date().toISOString(),
-        message: `Successfully swapped ${amount} ${fromToken} for ${outputAmount.toFixed(6)} ${toToken}`,
       };
     } catch (error) {
       console.error('Token swap error:', error);

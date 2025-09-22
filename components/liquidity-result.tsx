@@ -1,5 +1,6 @@
 'use client';
 
+import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -66,6 +67,26 @@ export function LiquidityResult({
   }
 
   if (success && transactionHash) {
+    // Save LP token address to localStorage for swap component access
+    React.useEffect(() => {
+      if (liquidityTokenAddress) {
+        const existingTokens = JSON.parse(localStorage.getItem('deployedTokens') || '[]');
+        
+        // Validate address format before storing
+        if (liquidityTokenAddress &&
+            typeof liquidityTokenAddress === 'string' &&
+            liquidityTokenAddress.startsWith('0x') &&
+            liquidityTokenAddress.length === 42 &&
+            !existingTokens.includes(liquidityTokenAddress)) {
+          existingTokens.push(liquidityTokenAddress);
+          localStorage.setItem('deployedTokens', JSON.stringify(existingTokens));
+          console.log('LP token address saved to localStorage:', liquidityTokenAddress);
+        } else {
+          console.warn('Invalid LP token address format:', liquidityTokenAddress);
+        }
+      }
+    }, [liquidityTokenAddress]);
+
     return (
       <Card className="w-full border-green-200 bg-green-50">
         <CardHeader className="text-center">

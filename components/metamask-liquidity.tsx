@@ -6,7 +6,7 @@ import {
   useWriteContract,
   useWaitForTransactionReceipt,
 } from 'wagmi';
-import { checkTokenApproval } from '@/lib/metamask-liquidity';
+import { checkTokenApproval, getPairAddressMetaMask } from '@/lib/metamask-liquidity';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -277,7 +277,51 @@ export function MetaMaskLiquidity({
       } else {
         // All steps completed - use callback to get current transactionHashes
         setTransactionHashes((currentHashes) => {
-          const finalHashes = [...currentHashes, hash];
+          // Do not append the last hash again; it was already added above
+          const finalHashes = currentHashes;
+          
+          // Calculate and save LP token address to localStorage for swap component access
+          (async () => {
+            try {
+              // Extract token addresses from the addLiquidity step
+              const addLiquidityStep = instructions.find(step => step.functionName === 'addLiquidity');
+              if (addLiquidityStep && addLiquidityStep.args.length >= 2) {
+                const tokenAAddress = addLiquidityStep.args[0];
+                const tokenBAddress = addLiquidityStep.args[1];
+                const routerAddress = addLiquidityStep.contractAddress;
+                
+                // Calculate pair address (LP token address)
+                const pairAddress = await getPairAddressMetaMask(
+                  tokenAAddress,
+                  tokenBAddress,
+                  routerAddress,
+                  'hedera-testnet'
+                );
+                
+                if (pairAddress) {
+                  const existingTokens = JSON.parse(localStorage.getItem('deployedTokens') || '[]');
+                  
+                  // Validate address format before storing
+                  if (pairAddress &&
+                      typeof pairAddress === 'string' &&
+                      pairAddress.startsWith('0x') &&
+                      pairAddress.length === 42 &&
+                      !existingTokens.includes(pairAddress)) {
+                    existingTokens.push(pairAddress);
+                    localStorage.setItem('deployedTokens', JSON.stringify(existingTokens));
+                    console.log('LP token address (pair) saved to localStorage:', pairAddress);
+                  } else {
+                    console.warn('Invalid LP token address format:', pairAddress);
+                  }
+                } else {
+                  console.warn('Could not calculate pair address for LP token');
+                }
+              }
+            } catch (error) {
+              console.error('Error calculating LP token address:', error);
+            }
+          })();
+          
           onComplete?.({
             success: true,
             transactionHashes: finalHashes,
@@ -331,7 +375,7 @@ export function MetaMaskLiquidity({
   }
 
   return (
-    <Card className="w-full">
+    <Card className="w-full dark:bg-neutral-950/30">
       <CardHeader>
         <CardTitle className="flex items-center space-x-2">
           <span>🚀 MetaMask Liquidity Addition</span>
@@ -343,8 +387,8 @@ export function MetaMaskLiquidity({
       <CardContent className="space-y-6">
         {/* Approval Status Summary */}
         {currentApprovalStatus && (
-          <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-            <h4 className="font-semibold text-blue-800 mb-2">
+          <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg dark:bg-blue-950/20 dark:border-blue-900">
+            <h4 className="font-semibold text-blue-800 mb-2 dark:text-blue-200">
               Approval Status
             </h4>
             <div className="grid grid-cols-2 gap-4">
@@ -364,12 +408,12 @@ export function MetaMaskLiquidity({
                     </Badge>
                   )}
                 </div>
-                <p className="text-xs text-gray-600">
+                <p className="text-xs text-gray-600 dark:text-gray-300">
                   Current:{' '}
                   {currentApprovalStatus.tokenA.formattedAllowance ||
                     currentApprovalStatus.tokenA.currentAllowance}
                 </p>
-                <p className="text-xs text-gray-600">
+                <p className="text-xs text-gray-600 dark:text-gray-300">
                   Required: {currentApprovalStatus.tokenA.requiredAmount}
                 </p>
               </div>
@@ -389,25 +433,25 @@ export function MetaMaskLiquidity({
                     </Badge>
                   )}
                 </div>
-                <p className="text-xs text-gray-600">
+                <p className="text-xs text-gray-600 dark:text-gray-300">
                   Current:{' '}
                   {currentApprovalStatus.tokenB.formattedAllowance ||
                     currentApprovalStatus.tokenB.currentAllowance}
                 </p>
-                <p className="text-xs text-gray-600">
+                <p className="text-xs text-gray-600 dark:text-gray-300">
                   Required: {currentApprovalStatus.tokenB.requiredAmount}
                 </p>
               </div>
             </div>
             {currentCanAddLiquidity ? (
-              <div className="mt-3 p-2 bg-green-100 border border-green-300 rounded">
-                <p className="text-sm text-green-800 font-medium">
+              <div className="mt-3 p-2 bg-green-100 border border-green-300 rounded dark:bg-green-950/20 dark:border-green-900">
+                <p className="text-sm text-green-800 font-medium dark:text-green-200">
                   ✅ Both tokens approved! Ready to add liquidity.
                 </p>
               </div>
             ) : (
-              <div className="mt-3 p-2 bg-yellow-100 border border-yellow-300 rounded">
-                <p className="text-sm text-yellow-800 font-medium">
+              <div className="mt-3 p-2 bg-yellow-100 border border-yellow-300 rounded dark:bg-yellow-950/20 dark:border-yellow-900">
+                <p className="text-sm text-yellow-800 font-medium dark:text-yellow-200">
                   ⚠️ Complete token approvals first before adding liquidity.
                 </p>
               </div>
@@ -422,10 +466,10 @@ export function MetaMaskLiquidity({
               key={`${step.step}-${step.contractAddress}`}
               className={`p-4 rounded-lg border ${
                 index === currentStep
-                  ? 'border-blue-500 bg-blue-50'
+                  ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/20'
                   : completedSteps.includes(index)
-                    ? 'border-green-500 bg-green-50'
-                    : 'border-gray-200 bg-gray-50'
+                    ? 'border-green-500 bg-green-50 dark:bg-green-950/20'
+                    : 'border-gray-200 bg-gray-50 dark:bg-neutral-900/40'
               }`}
             >
               <div className="flex items-center justify-between">
@@ -447,12 +491,12 @@ export function MetaMaskLiquidity({
                   </div>
                   <div>
                     <h4 className="font-semibold">{step.title}</h4>
-                    <p className="text-sm text-gray-600">{step.description}</p>
-                    <p className="text-sm font-mono text-gray-500">
+                    <p className="text-sm text-gray-600 dark:text-gray-300">{step.description}</p>
+                    <p className="text-sm font-mono text-gray-500 dark:text-gray-400">
                       Contract: {step.contractAddress.slice(0, 10)}...
                       {step.contractAddress.slice(-8)}
                     </p>
-                    <p className="text-sm text-gray-700">
+                    <p className="text-sm text-gray-700 dark:text-gray-200">
                       Amount: {step.amount}
                     </p>
                     {step.currentAllowance && (
@@ -473,7 +517,7 @@ export function MetaMaskLiquidity({
                   </div>
                 </div>
 
-                {index === currentStep && (
+                {index === currentStep && !completedSteps.includes(index) && (
                   <Button
                     onClick={() => handleExecuteStep(index)}
                     disabled={
@@ -507,12 +551,12 @@ export function MetaMaskLiquidity({
 
         {/* Error Display */}
         {error && (
-          <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+          <div className="p-4 bg-red-50 border border-red-200 rounded-lg dark:bg-red-950/20 dark:border-red-900">
             <div className="flex items-center space-x-2">
               <AlertCircle className="h-5 w-5 text-red-500" />
-              <span className="text-red-700 font-semibold">Error:</span>
+              <span className="text-red-700 font-semibold dark:text-red-200">Error:</span>
             </div>
-            <p className="text-red-600 mt-1">{error}</p>
+            <p className="text-red-600 mt-1 dark:text-red-300">{error}</p>
           </div>
         )}
 
@@ -522,7 +566,7 @@ export function MetaMaskLiquidity({
             <h4 className="font-semibold">Transaction Hashes:</h4>
             {transactionHashes.map((hash) => (
               <div key={hash} className="flex items-center space-x-2">
-                <span className="text-sm font-mono bg-gray-100 px-2 py-1 rounded">
+                <span className="text-sm font-mono bg-gray-100 px-2 py-1 rounded dark:bg-neutral-800">
                   {hash.slice(0, 10)}...{hash.slice(-8)}
                 </span>
                 <Button
@@ -544,12 +588,12 @@ export function MetaMaskLiquidity({
 
         {/* Success Message */}
         {completedSteps.length === instructions.length && (
-          <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
+          <div className="p-4 bg-green-50 border border-green-200 rounded-lg dark:bg-green-950/20 dark:border-green-900">
             <div className="flex items-center space-x-2">
               <CheckCircle className="h-5 w-5 text-green-500" />
-              <span className="text-green-700 font-semibold">Success!</span>
+              <span className="text-green-700 font-semibold dark:text-green-200">Success!</span>
             </div>
-            <p className="text-green-600 mt-1">
+            <p className="text-green-600 mt-1 dark:text-green-300">
               All transactions completed successfully. Your liquidity has been
               added to the pool!
             </p>

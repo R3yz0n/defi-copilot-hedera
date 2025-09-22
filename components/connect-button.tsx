@@ -188,6 +188,10 @@ export default function ConnectButton() {
             disconnect();
             // Clear wallet address from Redux
             dispatch(clearWalletAddress());
+            // Clear locally stored deployed tokens on logout
+            try {
+              localStorage.removeItem('deployedTokens');
+            } catch {}
             // Sign out from NextAuth session
             await signOut({ redirect: false });
             // Redirect to homepage and replace history to prevent going back

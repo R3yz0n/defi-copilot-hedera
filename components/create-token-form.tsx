@@ -161,6 +161,22 @@ export function CreateTokenForm() {
       }
 
       setDeploymentResult(result);
+      
+      // Add token address to localStorage for swap component access
+      const existingTokens = JSON.parse(localStorage.getItem('deployedTokens') || '[]');
+      
+      // Validate address format before storing
+      if (result.contractAddress && 
+          typeof result.contractAddress === 'string' && 
+          result.contractAddress.startsWith('0x') && 
+          result.contractAddress.length === 42 &&
+          !existingTokens.includes(result.contractAddress)) {
+        existingTokens.push(result.contractAddress);
+        localStorage.setItem('deployedTokens', JSON.stringify(existingTokens));
+      } else {
+        console.warn('Invalid contract address format:', result.contractAddress);
+      }
+      
       toast({
         type: 'success',
         description: 'Token deployed successfully!',
