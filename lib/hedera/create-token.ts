@@ -5,7 +5,7 @@ import {
   TokenSupplyType,
   AccountId,
   AccountInfoQuery,
-} from '@hashgraph/sdk';
+} from "@hashgraph/sdk";
 
 export interface HederaTokenResult {
   tokenId: string;
@@ -32,12 +32,9 @@ export interface TokenCreationOptions {
 }
 
 export class HederaTokenError extends Error {
-  constructor(
-    message: string,
-    public readonly code?: string,
-  ) {
+  constructor(message: string, public readonly code?: string) {
     super(message);
-    this.name = 'HederaTokenError';
+    this.name = "HederaTokenError";
   }
 }
 
@@ -49,7 +46,7 @@ export class HederaTokenError extends Error {
  */
 async function validateAccount(
   accountId: string,
-  client: Client,
+  client: Client
 ): Promise<{ valid: boolean; balance?: number; error?: string }> {
   try {
     const accountInfo = await new AccountInfoQuery()
@@ -74,7 +71,9 @@ async function validateAccount(
   } catch (error) {
     return {
       valid: false,
-      error: `Account validation failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      error: `Account validation failed: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`,
     };
   }
 }
@@ -86,7 +85,7 @@ async function validateAccount(
  * @throws HederaTokenError if credentials are invalid or token creation fails
  */
 export async function createHederaToken(
-  options?: TokenCreationOptions,
+  options?: TokenCreationOptions
 ): Promise<HederaTokenResult> {
   let client: Client | null = null;
 
@@ -99,18 +98,18 @@ export async function createHederaToken(
       // Use provided custom credentials
       operatorId = options.operatorId;
       operatorKeyString = options.operatorKey;
-      console.log('Using custom operator credentials');
+      console.log("Using custom operator credentials");
     } else {
       // Fall back to environment variables
       operatorId = process.env.OPERATOR_ID;
       operatorKeyString = process.env.OPERATOR_KEY;
-      console.log('Using environment variable credentials');
+      console.log("Using environment variable credentials");
     }
 
     if (!operatorId || !operatorKeyString) {
       throw new HederaTokenError(
-        'Operator credentials are required. Please provide operatorId and operatorKey, or set OPERATOR_ID and OPERATOR_KEY environment variables.',
-        'CREDENTIALS_REQUIRED',
+        "Operator credentials are required. Please provide operatorId and operatorKey, or set OPERATOR_ID and OPERATOR_KEY environment variables.",
+        "CREDENTIALS_REQUIRED"
       );
     }
 
@@ -120,7 +119,7 @@ export async function createHederaToken(
     } catch (error) {
       throw new HederaTokenError(
         `Invalid operator ID format: ${operatorId}. Expected format: 0.0.xxxxx`,
-        'INVALID_OPERATOR_ID',
+        "INVALID_OPERATOR_ID"
       );
     }
 
@@ -131,7 +130,7 @@ export async function createHederaToken(
     } catch (error) {
       throw new HederaTokenError(
         `Invalid operator key format. Please provide a valid hex-encoded private key (starting with 0x).`,
-        'INVALID_KEY_FORMAT',
+        "INVALID_KEY_FORMAT"
       );
     }
 
@@ -141,19 +140,21 @@ export async function createHederaToken(
       client.setOperator(operatorId, operatorKey);
     } catch (error) {
       throw new HederaTokenError(
-        `Failed to initialize Hedera client: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        'CLIENT_INIT_FAILED',
+        `Failed to initialize Hedera client: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`,
+        "CLIENT_INIT_FAILED"
       );
     }
 
     // Validate the account exists and has sufficient balance
-    console.log('Validating operator account...');
+    console.log("Validating operator account...");
     const validation = await validateAccount(operatorId, client);
 
     if (!validation.valid) {
       throw new HederaTokenError(
-        validation.error || 'Account validation failed',
-        'ACCOUNT_VALIDATION_FAILED',
+        validation.error || "Account validation failed",
+        "ACCOUNT_VALIDATION_FAILED"
       );
     }
 
@@ -168,18 +169,20 @@ export async function createHederaToken(
       adminKey = supplyKey; // Using same key for simplicity, can be different in production
     } catch (error) {
       throw new HederaTokenError(
-        `Failed to generate token keys: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        'KEY_GENERATION_FAILED',
+        `Failed to generate token keys: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`,
+        "KEY_GENERATION_FAILED"
       );
     }
 
     // Token configuration with defaults
-    const tokenName = options?.tokenName || 'Demo Token';
-    const tokenSymbol = options?.tokenSymbol || 'DEMO';
+    const tokenName = options?.tokenName || "Demo Token";
+    const tokenSymbol = options?.tokenSymbol || "DEMO";
     const decimals = options?.decimals ?? 2;
     const initialSupply = options?.initialSupply || 100_000;
     const maxSupply = options?.maxSupply || 100_000;
-    const memo = options?.memo || 'Created via Next.js';
+    const memo = options?.memo || "Created via Next.js";
 
     // Build & execute the token creation transaction
     const transaction = new TokenCreateTransaction()
@@ -202,8 +205,8 @@ export async function createHederaToken(
 
     if (!tokenId) {
       throw new HederaTokenError(
-        'Failed to get token ID from receipt.',
-        'TOKEN_ID_MISSING',
+        "Failed to get token ID from receipt.",
+        "TOKEN_ID_MISSING"
       );
     }
 
@@ -231,8 +234,10 @@ export async function createHederaToken(
     }
 
     throw new HederaTokenError(
-      `Error creating token: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      'UNKNOWN_ERROR',
+      `Error creating token: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`,
+      "UNKNOWN_ERROR"
     );
   }
 }
@@ -244,8 +249,8 @@ export async function createHederaToken(
  * @returns Promise with token details
  */
 export async function createHederaTokenWithNetwork(
-  network: 'testnet' | 'mainnet' = 'testnet',
-  options?: TokenCreationOptions,
+  network: "testnet" | "mainnet" = "testnet",
+  options?: TokenCreationOptions
 ): Promise<HederaTokenResult> {
   let client: Client | null = null;
 
@@ -264,30 +269,30 @@ export async function createHederaTokenWithNetwork(
 
     if (!operatorId || !operatorKeyString) {
       throw new HederaTokenError(
-        'Operator credentials are required.',
-        'CREDENTIALS_REQUIRED',
+        "Operator credentials are required.",
+        "CREDENTIALS_REQUIRED"
       );
     }
 
     const operatorKey = PrivateKey.fromStringECDSA(operatorKeyString);
 
-    client = network === 'mainnet' ? Client.forMainnet() : Client.forTestnet();
+    client = network === "mainnet" ? Client.forMainnet() : Client.forTestnet();
     client.setOperator(operatorId, operatorKey);
 
     // Validate account
     const validation = await validateAccount(operatorId, client);
     if (!validation.valid) {
       throw new HederaTokenError(
-        validation.error || 'Account validation failed',
-        'ACCOUNT_VALIDATION_FAILED',
+        validation.error || "Account validation failed",
+        "ACCOUNT_VALIDATION_FAILED"
       );
     }
 
     const newAccountPrivateKey = PrivateKey.generateECDSA();
     const newAccountPublicKey = newAccountPrivateKey.publicKey;
 
-    const tokenName = options?.tokenName || 'Demo Token';
-    const tokenSymbol = options?.tokenSymbol || 'DEMO';
+    const tokenName = options?.tokenName || "Demo Token";
+    const tokenSymbol = options?.tokenSymbol || "DEMO";
     const decimals = options?.decimals ?? 2;
     const initialSupply = options?.initialSupply || 100_000;
     const maxSupply = options?.maxSupply || 100_000;
@@ -313,8 +318,8 @@ export async function createHederaTokenWithNetwork(
 
     if (!tokenId) {
       throw new HederaTokenError(
-        'Failed to get token ID from receipt.',
-        'TOKEN_ID_MISSING',
+        "Failed to get token ID from receipt.",
+        "TOKEN_ID_MISSING"
       );
     }
 
@@ -341,8 +346,10 @@ export async function createHederaTokenWithNetwork(
     }
 
     throw new HederaTokenError(
-      `Error creating token: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      'UNKNOWN_ERROR',
+      `Error creating token: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`,
+      "UNKNOWN_ERROR"
     );
   }
 }
@@ -355,7 +362,7 @@ export async function createHederaTokenWithNetwork(
  */
 export async function queryTokenBalance(
   tokenId: string,
-  accountId: string,
+  accountId: string
 ): Promise<{ balance: number; symbol?: string } | null> {
   try {
     const mirrorNodeUrl = `https://testnet.mirrornode.hedera.com/api/v1/accounts/${accountId}/tokens?token.id=${tokenId}`;
@@ -364,7 +371,7 @@ export async function queryTokenBalance(
     if (!response.ok) {
       throw new HederaTokenError(
         `Mirror Node API error: ${response.statusText}`,
-        'MIRROR_NODE_ERROR',
+        "MIRROR_NODE_ERROR"
       );
     }
 
@@ -384,67 +391,69 @@ export async function queryTokenBalance(
     }
 
     throw new HederaTokenError(
-      `Failed to query token balance: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      'QUERY_ERROR',
+      `Failed to query token balance: ${
+        error instanceof Error ? error.message : "Unknown error"
+      }`,
+      "QUERY_ERROR"
     );
   }
 }
 
 // Only run as standalone script if executed directly with Node.js/tsx
-if (typeof require !== 'undefined' && require.main === module) {
+if (typeof require !== "undefined" && require.main === module) {
   // Load dotenv for standalone execution
-  require('dotenv').config({ path: '.env.local' });
+  require("dotenv").config({ path: ".env.local" });
 
   // Example with custom credentials
-  const customCredentials = process.argv.includes('--custom')
+  const customCredentials = process.argv.includes("--custom")
     ? {
-        operatorId: process.argv[process.argv.indexOf('--custom') + 1],
-        operatorKey: process.argv[process.argv.indexOf('--custom') + 2],
+        operatorId: process.argv[process.argv.indexOf("--custom") + 1],
+        operatorKey: process.argv[process.argv.indexOf("--custom") + 2],
       }
     : undefined;
 
   createHederaToken({
-    tokenName: 'Demo Token',
-    tokenSymbol: 'DEMO',
+    tokenName: "Demo Token",
+    tokenSymbol: "DEMO",
     decimals: 2,
     initialSupply: 100_000,
     maxSupply: 100_000,
-    memo: 'Created via tutorial',
+    memo: "Created via tutorial",
     ...customCredentials,
   })
     .then(async (result) => {
-      console.log('\nFungible token created successfully!');
-      console.log('Token ID:', result.tokenId);
-      console.log('Token Name:', result.tokenName);
-      console.log('Token Symbol:', result.tokenSymbol);
-      console.log('Decimals:', result.decimals);
-      console.log('Initial Supply:', result.initialSupply);
-      console.log('Max Supply:', result.maxSupply);
-      console.log('Treasury Account:', result.treasuryAccountId);
+      console.log("\nFungible token created successfully!");
+      console.log("Token ID:", result.tokenId);
+      console.log("Token Name:", result.tokenName);
+      console.log("Token Symbol:", result.tokenSymbol);
+      console.log("Decimals:", result.decimals);
+      console.log("Initial Supply:", result.initialSupply);
+      console.log("Max Supply:", result.maxSupply);
+      console.log("Treasury Account:", result.treasuryAccountId);
 
       // Wait for Mirror Node to update
-      console.log('\nWaiting for Mirror Node to update...');
+      console.log("\nWaiting for Mirror Node to update...");
       await new Promise((resolve) => setTimeout(resolve, 3000));
 
       // Query balance
       try {
         const balance = await queryTokenBalance(
           result.tokenId,
-          result.treasuryAccountId,
+          result.treasuryAccountId
         );
         if (balance) {
           console.log(
-            `\nTreasury holds: ${balance.balance} ${result.tokenSymbol}\n`,
+            `\nTreasury holds: ${balance.balance} ${result.tokenSymbol}\n`
           );
         } else {
-          console.log('Token balance not yet available in Mirror Node');
+          console.log("Token balance not yet available in Mirror Node");
         }
       } catch (error) {
-        console.log('Could not fetch balance from Mirror Node:', error);
+        console.log("Could not fetch balance from Mirror Node:", error);
       }
     })
     .catch((error) => {
-      console.error('Error creating token:', error);
+      console.error("Error creating token:", error);
       process.exit(1);
     });
 }

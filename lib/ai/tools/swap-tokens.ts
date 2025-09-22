@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 export const swapTokens = tool({
   description:
-    'Swap tokens on Uniswap V2. This tool helps users exchange one token for another through decentralized exchanges. Use this when users want to "swap tokens", "exchange tokens", "trade tokens", "convert tokens", or mention token swapping.',
+    'Swap tokens on Uniswap V2. This tool helps users exchange one token for another through decentralized exchanges. ONLY use this when users explicitly ask to "swap tokens", "exchange tokens", "trade tokens", "convert tokens", or specifically mention wanting to swap between tokens. Do NOT use this tool for general token operations or when users are just asking about tokens.',
   inputSchema: z.object({
     tokenIn: z.object({
       symbol: z
@@ -73,11 +73,12 @@ export const swapTokens = tool({
       console.log('Deadline:', deadline, 'minutes');
       console.log('Swapper Address:', swapperAddress);
 
-      // Return the embedded form configuration
+      // Return the swap component for frontend rendering
       return {
         success: true,
         requiresFrontend: true,
-        message: `I've prepared your token swap form for ${tokenIn.symbol} → ${tokenOut.symbol}:`,
+        component: 'Swap',
+        message: `I've prepared the swap interface for you to exchange ${tokenIn.symbol} → ${tokenOut.symbol}. The swap component will load all your tokens from localStorage and allow you to perform the exchange through MetaMask.`,
         swapConfig: {
           tokenIn,
           tokenOut,

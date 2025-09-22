@@ -6,7 +6,7 @@ import {
   useWriteContract,
   useWaitForTransactionReceipt,
 } from 'wagmi';
-import { checkTokenApproval } from '@/lib/metamask-liquidity';
+import { checkTokenApproval, getPairAddressMetaMask } from '@/lib/metamask-liquidity';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -278,6 +278,49 @@ export function MetaMaskLiquidity({
         // All steps completed - use callback to get current transactionHashes
         setTransactionHashes((currentHashes) => {
           const finalHashes = [...currentHashes, hash];
+          
+          // Calculate and save LP token address to localStorage for swap component access
+          (async () => {
+            try {
+              // Extract token addresses from the addLiquidity step
+              const addLiquidityStep = instructions.find(step => step.functionName === 'addLiquidity');
+              if (addLiquidityStep && addLiquidityStep.args.length >= 2) {
+                const tokenAAddress = addLiquidityStep.args[0];
+                const tokenBAddress = addLiquidityStep.args[1];
+                const routerAddress = addLiquidityStep.contractAddress;
+                
+                // Calculate pair address (LP token address)
+                const pairAddress = await getPairAddressMetaMask(
+                  tokenAAddress,
+                  tokenBAddress,
+                  routerAddress,
+                  'hedera-testnet'
+                );
+                
+                if (pairAddress) {
+                  const existingTokens = JSON.parse(localStorage.getItem('deployedTokens') || '[]');
+                  
+                  // Validate address format before storing
+                  if (pairAddress &&
+                      typeof pairAddress === 'string' &&
+                      pairAddress.startsWith('0x') &&
+                      pairAddress.length === 42 &&
+                      !existingTokens.includes(pairAddress)) {
+                    existingTokens.push(pairAddress);
+                    localStorage.setItem('deployedTokens', JSON.stringify(existingTokens));
+                    console.log('LP token address (pair) saved to localStorage:', pairAddress);
+                  } else {
+                    console.warn('Invalid LP token address format:', pairAddress);
+                  }
+                } else {
+                  console.warn('Could not calculate pair address for LP token');
+                }
+              }
+            } catch (error) {
+              console.error('Error calculating LP token address:', error);
+            }
+          })();
+          
           onComplete?.({
             success: true,
             transactionHashes: finalHashes,

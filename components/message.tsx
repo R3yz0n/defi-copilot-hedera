@@ -19,6 +19,7 @@ import { PreviewAttachment } from './preview-attachment';
 import { Weather } from './weather';
 import { WalletBalanceDisplay } from './wallet-balance-display';
 import { SwapResult, TokenSwapResult } from './swap-result';
+import Swap from './swap';
 import { TokenCreationResult } from './token-creation-result';
 import { LiquidityResult } from './liquidity-result';
 import { MetaMaskLiquidity } from './metamask-liquidity';
@@ -771,6 +772,8 @@ const PurePreviewMessage = ({
                               <div className="p-2 text-red-500 rounded border">
                                 Error: {String(part.output.error)}
                               </div>
+                            ) : part.output.component === 'Swap' ? (
+                              <Swap />
                             ) : (
                               <TokenSwapResult
                                 success={part.output.success}
@@ -876,7 +879,17 @@ const PurePreviewMessage = ({
                       )}
                       {state === 'output-available' && (
                         <ToolOutput
-                          output={<SwapResult result={part.output} />}
+                          output={
+                            'error' in part.output ? (
+                              <div className="p-2 text-red-500 rounded border">
+                                Error: {String(part.output.error)}
+                              </div>
+                            ) : part.output.component === 'Swap' ? (
+                              <Swap />
+                            ) : (
+                              <SwapResult result={part.output} />
+                            )
+                          }
                           errorText={undefined}
                         />
                       )}

@@ -266,6 +266,18 @@ export async function POST(request: Request) {
     if (error instanceof ChatSDKError) {
       return error.toResponse();
     }
+    
+    console.error('Unexpected error in chat route:', error);
+    return new Response(
+      JSON.stringify({
+        error: 'Internal Server Error',
+        message: 'An unexpected error occurred while processing your request.',
+      }),
+      {
+        status: 500,
+        headers: { 'Content-Type': 'application/json' },
+      },
+    );
   }
 }
 
