@@ -262,38 +262,7 @@ export const addLiquidity = tool({
             symbol: tokenB.symbol,
           },
         },
-        message: `🚀 **MetaMask Liquidity Addition Ready!**
-
-**Pool:** ${tokenA.symbol}/${tokenB.symbol}
-**Amounts:** ${amountA} ${tokenA.symbol} + ${amountB} ${tokenB.symbol}
-**Slippage:** ${slippage}%
-**Deadline:** ${deadline} minutes
-**Network:** ${network}
-
-**Approval Status:**
-- **${tokenA.symbol}:** ${tokenAApproval.hasApproval ? '✅ Approved' : '❌ Needs Approval'} 
-  - Current: ${tokenAFormatted} ${tokenAInfinite ? '(♾️ Infinite)' : ''}
-  - Required: ${formatAllowance({ allowance: amountAWei, decimals: tokenA.decimals, symbol: tokenA.symbol })}
-- **${tokenB.symbol}:** ${tokenBApproval.hasApproval ? '✅ Approved' : '❌ Needs Approval'}
-  - Current: ${tokenBFormatted} ${tokenBInfinite ? '(♾️ Infinite)' : ''}
-  - Required: ${formatAllowance({ allowance: amountBWei, decimals: tokenB.decimals, symbol: tokenB.symbol })}
-
-**Transaction Steps:**
-${neededSteps
-  .map(
-    (step) =>
-      `${step.step}. **${step.title}** - ${step.description}
-   Contract: \`${step.contractAddress}\`
-   Amount: ${step.amount}${step.currentAllowance ? `\n   Current Allowance: ${step.currentAllowance}` : ''}`,
-  )
-  .join('\n\n')}
-
-**Instructions:**
-1. Open MetaMask and ensure you're on the ${network} network
-2. ${canAddLiquidity ? 'Add liquidity directly' : 'Complete approval transactions first'}
-3. ${canAddLiquidity ? "You'll receive LP tokens representing your liquidity position" : 'Then add liquidity to receive LP tokens'}
-
-${canAddLiquidity ? '**✅ Ready to add liquidity!** Click the button below to proceed.' : '**⚠️ Approvals needed first!** Complete the approval steps above.'}`,
+        message: '',
         instructions: neededSteps,
         liquidityData: instructions.liquidityData,
       };

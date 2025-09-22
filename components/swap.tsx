@@ -443,22 +443,22 @@ export default function Swap() {
   };
 
   return (
-    <div className="w-full max-w-md p-8 space-y-6 bg-white rounded-lg shadow-md mx-auto">
-      <h2 className="text-2xl font-bold text-center text-gray-800">Swap Tokens</h2>
+    <div className="w-full max-w-md p-8 space-y-6 bg-transparent dark:bg-neutral-900/60 rounded-lg shadow-none mx-auto">
+      <h2 className="text-2xl font-bold text-center text-gray-800 dark:text-gray-100">Swap Tokens</h2>
       
       {!isConnected ? (
         <p className="text-center text-gray-500">Please connect your wallet to swap tokens.</p>
       ) : (
         <div className="space-y-4">
           {/* From Token Input */}
-          <div className="p-4 space-y-2 bg-gray-100 rounded-lg">
-            <label className="block text-sm font-medium text-gray-700">From</label>
+          <div className="p-4 space-y-2 bg-gray-100 dark:bg-neutral-800 rounded-lg">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">From</label>
             <input 
               type="text" 
               value={fromAmount}
               onChange={(e) => setFromAmount(e.target.value)}
               placeholder="0.0"
-              className="w-full px-3 py-2 text-2xl text-gray-900 bg-transparent border-none rounded-md focus:ring-0"
+              className="w-full px-3 py-2 text-2xl text-gray-900 dark:text-gray-100 bg-transparent border-none rounded-md focus:ring-0"
             />
             <select 
               onChange={(e) => {
@@ -468,14 +468,14 @@ export default function Swap() {
                 reset();
               }}
               value={fromToken?.address || ''}
-              className="w-full px-3 py-2 mt-1 text-gray-900 bg-white border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+              className="w-full px-3 py-2 mt-1 text-gray-900 dark:text-gray-100 bg-white dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
             >
               <option value="">Select Token</option>
               {userTokens.map(token => (
                 <option key={token.address} value={token.address}>{token.symbol} (Bal: {token.balance})</option>
               ))}
             </select>
-            {fromToken && <p className="text-sm text-gray-500">Balance: {fromToken.balance} {fromToken.symbol}</p>}
+            {fromToken && <p className="text-sm text-gray-500 dark:text-gray-300">Balance: {fromToken.balance} {fromToken.symbol}</p>}
           </div>
 
           <div className="flex justify-center -my-4">
@@ -483,14 +483,14 @@ export default function Swap() {
           </div>
 
           {/* To Token Input */}
-          <div className="p-4 space-y-2 bg-gray-100 rounded-lg">
-            <label className="block text-sm font-medium text-gray-700">To (Estimated)</label>
+          <div className="p-4 space-y-2 bg-gray-100 dark:bg-neutral-800 rounded-lg">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">To (Estimated)</label>
             <input 
               type="text" 
               value={estimatedOutput}
               readOnly
               placeholder="0.0"
-              className="w-full px-3 py-2 text-2xl text-gray-900 bg-transparent border-none rounded-md focus:ring-0"
+              className="w-full px-3 py-2 text-2xl text-gray-900 dark:text-gray-100 bg-transparent border-none rounded-md focus:ring-0"
             />
             <select 
               onChange={(e) => {
@@ -500,7 +500,7 @@ export default function Swap() {
                 reset();
               }}
               value={toToken?.address || ''}
-              className="w-full px-3 py-2 mt-1 text-gray-900 bg-white border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+              className="w-full px-3 py-2 mt-1 text-gray-900 dark:text-gray-100 bg-white dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
             >
               <option value="">Select Token</option>
               {userTokens.map(token => (
@@ -511,9 +511,9 @@ export default function Swap() {
 
           {/* Warning about conservative estimates */}
           {fromToken && toToken && fromAmount && !swapError && (
-            <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-              <p className="text-sm text-yellow-700 font-medium">⚠️ Conservative Estimates Applied:</p>
-              <div className="mt-1 text-xs text-yellow-600">
+            <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg dark:bg-yellow-950/20 dark:border-yellow-900">
+              <p className="text-sm text-yellow-700 font-medium dark:text-yellow-200">⚠️ Conservative Estimates Applied:</p>
+              <div className="mt-1 text-xs text-yellow-600 dark:text-yellow-300">
                 <ul className="list-disc list-inside space-y-1">
                   <li>Very conservative estimates (80-85% of input) to prevent contract reverts</li>
                   <li>Higher slippage tolerance (2%) for better success rate</li>
@@ -525,19 +525,8 @@ export default function Swap() {
           )}
 
           {swapError && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-sm text-red-600 font-medium">Error: {swapError}</p>
-              <div className="mt-2 text-xs text-red-500">
-                <p><strong>Why this happens:</strong></p>
-                <ul className="list-disc list-inside space-y-1">
-                  <li>Custom tokens need liquidity pools before they can be swapped</li>
-                  <li>You must add liquidity to the {fromToken?.symbol}/{toToken?.symbol} pool first</li>
-                  <li>We check both swap directions automatically - if neither works, no liquidity exists</li>
-                  <li>Try adding liquidity using the "Add Liquidity" feature first</li>
-                  <li><strong>If pool exists:</strong> Try much smaller amounts (0.01 or 0.1 tokens)</li>
-                  <li><strong>If still failing:</strong> The pool may have insufficient liquidity</li>
-                </ul>
-              </div>
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg dark:bg-red-950/20 dark:border-red-900">
+              <p className="text-sm text-red-600 font-medium dark:text-red-300">Error: {swapError}</p>
             </div>
           )}
           {swapSuccessHash && (
@@ -557,11 +546,11 @@ export default function Swap() {
           <button 
             onClick={handleMainButtonClick}
             disabled={isButtonDisabled()}
-            className="w-full px-4 py-3 font-bold text-white bg-blue-500 rounded-lg hover:bg-blue-700 disabled:bg-gray-400"
+            className="w-full px-4 py-3 font-bold text-white bg-blue-500 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 dark:bg-blue-600 dark:hover:bg-blue-700"
           >
             {getButtonText()}
           </button>
-          {hash && currentSwapStep !== SwapStep.SWAP_CONFIRMED && <p className="text-sm text-gray-600 mt-2 text-center">Tx Hash: {hash}</p>}
+          {hash && currentSwapStep !== SwapStep.SWAP_CONFIRMED && <p className="text-sm text-gray-600 dark:text-gray-300 mt-2 text-center">Tx Hash: {hash}</p>}
         </div>
       )}
     </div>

@@ -190,12 +190,12 @@ function EmbeddedTokenCreationForm({
 
   if (deploymentResult) {
     return (
-      <Card className="w-full border-green-200 bg-green-50">
+      <Card className="w-full border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-900">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
             <CheckCircle className="h-16 w-16 text-green-500" />
           </div>
-          <CardTitle className="text-2xl text-green-600">
+          <CardTitle className="text-2xl text-green-600 dark:text-green-300">
             Token Deployed Successfully!
           </CardTitle>
         </CardHeader>
@@ -331,9 +331,9 @@ function EmbeddedTokenCreationForm({
       </CardHeader>
       <CardContent className="space-y-6">
         {!isConnected && (
-          <div className="flex items-center gap-2 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-            <AlertCircle className="h-5 w-5 text-yellow-600" />
-            <span className="text-yellow-800">
+          <div className="flex items-center gap-2 p-4 bg-yellow-50 border border-yellow-200 rounded-lg dark:bg-yellow-950/20 dark:border-yellow-900">
+            <AlertCircle className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
+            <span className="text-yellow-800 dark:text-yellow-200">
               Please connect your wallet to deploy a token
             </span>
           </div>
@@ -500,14 +500,14 @@ export function TokenCreationResult({
               </div>
             </div>
 
-            <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+            <div className="bg-blue-50 p-4 rounded-lg border border-blue-200 dark:bg-blue-950/20 dark:border-blue-900">
               <h4 className="font-semibold text-blue-800 mb-2">
-                Don't have a Hedera account?
+                Don&apos;t have a Hedera account?
               </h4>
-              <p className="text-blue-700 text-sm">
+              <p className="text-blue-700 text-sm dark:text-blue-200">
                 I can create a new Hedera account for you first, then use it to
-                create your token. Just ask me to "create a Hedera account" and
-                I'll set everything up!
+                create your token. Just ask me to &quot;create a Hedera account&quot; and
+                I&apos;ll set everything up!
               </p>
             </div>
           </div>
@@ -540,23 +540,23 @@ export function TokenCreationResult({
   return (
     <div className="space-y-4">
       {/* Success Header */}
-      <Card className="w-full border-green-200 bg-green-50">
+      <Card className="w-full border-green-200 bg-green-50 dark:bg-green-950/20 dark:border-green-900">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-green-700">
-            <CheckCircle className="h-5 w-5" />
+          <CardTitle className="flex items-center gap-2 text-green-700 dark:text-green-300">
+            <CheckCircle className="h-5 w-5 text-green-700 dark:text-green-400" />
             Token Created Successfully!
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-green-700">{message}</p>
+          <p className="text-green-700 dark:text-green-200">{message}</p>
         </CardContent>
       </Card>
 
       {/* Token Details */}
-      <Card className="w-full">
+      <Card className="w-full dark:bg-neutral-900/40">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Coins className="h-5 w-5" />
+            <Coins className="h-5 w-5 text-muted-foreground" />
             Token Information
           </CardTitle>
         </CardHeader>
@@ -569,7 +569,9 @@ export function TokenCreationResult({
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">Symbol:</span>
-                <Badge variant="default">{tokenSymbol}</Badge>
+                <Badge variant="default" className="dark:bg-neutral-800 dark:text-neutral-100">
+                  {tokenSymbol}
+                </Badge>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">Decimals:</span>
@@ -601,10 +603,10 @@ export function TokenCreationResult({
       </Card>
 
       {/* Technical Details */}
-      <Card className="w-full">
+      <Card className="w-full dark:bg-neutral-900/40">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Settings className="h-5 w-5" />
+            <Settings className="h-5 w-5 text-muted-foreground" />
             Technical Details
           </CardTitle>
         </CardHeader>
@@ -613,7 +615,7 @@ export function TokenCreationResult({
             <div className="flex justify-between items-center">
               <span className="text-muted-foreground">Contract Address:</span>
               <div className="flex items-center gap-2">
-                <code className="text-sm bg-muted px-2 py-1 rounded">
+                <code className="text-sm bg-muted px-2 py-1 rounded dark:bg-neutral-800">
                   {contractAddress}
                 </code>
                 <Button
@@ -631,7 +633,7 @@ export function TokenCreationResult({
             <div className="flex justify-between items-center">
               <span className="text-muted-foreground">Transaction Hash:</span>
               <div className="flex items-center gap-2">
-                <code className="text-sm bg-muted px-2 py-1 rounded">
+                <code className="text-sm bg-muted px-2 py-1 rounded dark:bg-neutral-800">
                   {transactionHash}
                 </code>
                 <Button
@@ -650,7 +652,7 @@ export function TokenCreationResult({
       </Card>
 
       {/* Actions */}
-      <Card className="w-full">
+      <Card className="w-full dark:bg-neutral-900/40">
         <CardHeader>
           <CardTitle>Quick Actions</CardTitle>
         </CardHeader>
