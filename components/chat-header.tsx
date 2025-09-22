@@ -6,13 +6,13 @@ import { useWindowSize } from 'usehooks-ts';
 import { ModelSelector } from '@/components/model-selector';
 import { SidebarToggle } from '@/components/sidebar-toggle';
 import { Button } from '@/components/ui/button';
+import type { Session } from 'next-auth';
+import { memo } from 'react';
+import ConnectButton from './connect-button';
 import { PlusIcon } from './icons';
 import { useSidebar } from './ui/sidebar';
-import { memo } from 'react';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { type VisibilityType, VisibilitySelector } from './visibility-selector';
-import type { Session } from 'next-auth';
-import ConnectButton from './connect-button';
 
 function PureChatHeader({
   chatId,
@@ -71,7 +71,7 @@ function PureChatHeader({
         />
       )}
 
-      <div className="order-1 md:order-4 md:ml-auto">
+      <div className="order-1 md:order-4 md:ml-auto p-1">
         <ConnectButton />
       </div>
     </header>

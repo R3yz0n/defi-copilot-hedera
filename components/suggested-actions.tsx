@@ -22,10 +22,12 @@ function PureSuggestedActions({
   walletAddress,
 }: SuggestedActionsProps) {
   const suggestedActions = [
-    'What are the advantages of using Next.js?',
-    "Write code to demonstrate Dijkstra's algorithm",
-    'Help me write an essay about Silicon Valley',
-    'What is the weather in San Francisco?',
+    'Show my wallet balance',
+    'Create a new token called MyCoin',
+    'Swap 1 HBAR for USDC',
+    'Add liquidity to ETH/USDC pool',
+    'Show my deployed tokens',
+    'What can you help me with?',
   ];
 
   return (
