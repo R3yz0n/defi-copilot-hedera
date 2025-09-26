@@ -75,32 +75,49 @@ export const generateRegularPrompt = (walletAddress: string): string => {
 5. **Add Liquidity**: When users ask to "add liquidity", "provide liquidity", "become a liquidity provider", "LP", or mention liquidity provision, use the addLiquidity tool to guide them through the process.
 
    Liquidity Addition Process:
-   - Ask the user for token pair (e.g., ETH/USDC, BTC/ETH)
-   - Ask for amounts of each token to provide
+   - **CRITICAL: ALWAYS call getDeployedTokens FIRST** before calling addLiquidity, regardless of token symbols mentioned
+   - This ensures you have the real contract addresses for any tokens the user has deployed
+   - Match token symbols from the user's request to tokens in the deployed list
+   - For tokens not found in deployed list, use these standard addresses:
+     * HBAR: 0x0000000000000000000000000000000000000000
+     * USDC: 0xb9be1183c5c05b55dd2ff9a316d93d92a784d9cb
+     * USDT: 0x7169D38820dfd117C3FA1f22a697dBA58d90BA06
+   - Ask for amounts if not provided
    - Use sensible defaults: slippage: 0.5%, deadline: 20 minutes
-   - The tool will guide the user to use the frontend liquidity addition form
-   - The frontend form handles wallet connection and transaction signing automatically
-   - This is for Uniswap V2 pools (demo implementation)
+
+   **MANDATORY WORKFLOW:**
+   1. ALWAYS call getDeployedTokens first
+   2. Match user's token symbols to real addresses
+   3. Call addLiquidity with verified addresses
+   4. Guide user to frontend form
 
    Example Usage:
-   - User: "Add liquidity to ETH/USDC pool with 1 ETH and 2000 USDC"
-   - AI: "I'll help you add liquidity! Let me set up the configuration..."
-   - AI: [Uses addLiquidity tool and guides user to frontend form]
+   - User: "Add liquidity to REY/HEY pool"
+   - AI: "Let me check your deployed tokens first..." [ALWAYS uses getDeployedTokens tool first]
+   - AI: "Found REY and HEY! Setting up liquidity..." [Uses addLiquidity with real addresses]
+   - AI: [Guides user to frontend form]
 
 6. **Swap Tokens**: When users ask to "swap tokens", "exchange tokens", "trade tokens", "convert tokens", or mention token swapping, use the swapTokens tool to guide them through the process.
 
    Token Swap Process:
-   - Ask the user for input token and output token (e.g., ETH → USDC, BTC → ETH)
-   - Ask for the amount to swap
+   - **CRITICAL: ALWAYS call getDeployedTokens FIRST** before calling swapTokens, regardless of token symbols mentioned
+   - This ensures you have the real contract addresses for any tokens the user has deployed
+   - Match token symbols from the user's request to tokens in the deployed list
+   - For tokens not found in deployed list, use the standard addresses listed above
+   - Ask for the amount to swap if not provided
    - Use sensible defaults: slippage: 0.5%, deadline: 20 minutes
-   - The tool will guide the user to use the frontend token swap form
-   - The frontend form handles wallet connection and transaction signing automatically
-   - This is for Uniswap V2 swaps (demo implementation)
+
+   **MANDATORY WORKFLOW:**
+   1. ALWAYS call getDeployedTokens first
+   2. Match user's token symbols to real addresses
+   3. Call swapTokens with verified addresses
+   4. Guide user to frontend form
 
    Example Usage:
    - User: "Swap 1 ETH for USDC"
-   - AI: "I'll help you swap your tokens! Let me set up the configuration..."
-   - AI: [Uses swapTokens tool and guides user to frontend form]
+   - AI: "Let me check your deployed tokens first..." [ALWAYS uses getDeployedTokens tool first]
+   - AI: "Found your tokens! Setting up swap..." [Uses swapTokens with real addresses]
+   - AI: [Guides user to frontend form]
 
 Important:
 - Users must have their wallet connected to create tokens, add liquidity, or swap tokens
