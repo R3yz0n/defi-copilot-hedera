@@ -756,7 +756,7 @@ const PurePreviewMessage = ({
                                 Error: {String(part.output.error)}
                               </div>
                             ) : part.output.component === 'Swap' ? (
-                              <Swap />
+                              <Swap swapConfig={part.output.swapConfig} />
                             ) : (
                               <TokenSwapResult
                                 success={part.output.success}

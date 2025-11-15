@@ -16,6 +16,33 @@ interface TokenInfo {
   balance: string;
 }
 
+interface SwapConfig {
+  tokenIn: {
+    symbol: string;
+    name: string;
+    address: string;
+    decimals: number;
+    balance?: string;
+    price?: number;
+  };
+  tokenOut: {
+    symbol: string;
+    name: string;
+    address: string;
+    decimals: number;
+    balance?: string;
+    price?: number;
+  };
+  amountIn?: string;
+  amountOut?: string;
+  slippage?: number;
+  deadline?: number;
+}
+
+interface SwapProps {
+  swapConfig?: SwapConfig;
+}
+
 enum SwapStep {
   INITIAL,
   CHECKING_ALLOWANCE,
@@ -28,7 +55,7 @@ enum SwapStep {
   ERROR,
 }
 
-export default function Swap() {
+export default function Swap({ swapConfig }: SwapProps = {}) {
   const { address: userAddress, isConnected } = useAccount();
   const publicClient = usePublicClient();
   const { data: hash, writeContract, isPending, error, reset } = useWriteContract();
@@ -49,6 +76,7 @@ export default function Swap() {
   const [currentSwapStep, setCurrentSwapStep] = useState<SwapStep>(SwapStep.INITIAL);
   const [swapSuccessHash, setSwapSuccessHash] = useState<`0x${string}` | null>(null);
   const [isCalculatingFrom, setIsCalculatingFrom] = useState(false); // Track if calculating from "To" amount
+  const [copiedHash, setCopiedHash] = useState<string | null>(null);
 
   const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash });
 
@@ -60,10 +88,19 @@ export default function Swap() {
       const fetchedTokens: TokenInfo[] = [];
       const validAddresses: Address[] = [];
       
-      for (const addr of storedTokenAddresses) {
+      // If swapConfig is provided, ensure those tokens are included
+      const tokensToLoad = new Set<Address>(storedTokenAddresses);
+      if (swapConfig?.tokenIn?.address) {
+        tokensToLoad.add(swapConfig.tokenIn.address as Address);
+      }
+      if (swapConfig?.tokenOut?.address) {
+        tokensToLoad.add(swapConfig.tokenOut.address as Address);
+      }
+      
+      for (const addr of Array.from(tokensToLoad)) {
         // Validate address format
         if (!addr || typeof addr !== 'string' || !addr.startsWith('0x') || addr.length !== 42) {
-          console.warn('Invalid address format in localStorage:', addr);
+          console.warn('Invalid address format:', addr);
           continue;
         }
         
@@ -78,22 +115,52 @@ export default function Swap() {
               decimals: tokenData.decimals,
               balance: tokenData.formattedBalance,
             });
+          } else if (swapConfig) {
+            // If token not found but is in swapConfig, create TokenInfo from swapConfig
+            const isTokenIn = swapConfig.tokenIn?.address?.toLowerCase() === addr.toLowerCase();
+            const isTokenOut = swapConfig.tokenOut?.address?.toLowerCase() === addr.toLowerCase();
+            if (isTokenIn || isTokenOut) {
+              const tokenData = isTokenIn ? swapConfig.tokenIn : swapConfig.tokenOut;
+              fetchedTokens.push({
+                address: addr as Address,
+                symbol: tokenData.symbol,
+                decimals: tokenData.decimals,
+                balance: tokenData.balance || '0',
+              });
+            }
           }
         } catch (error) {
           console.error('Error loading token balance for address:', addr, error);
+          // If swapConfig provided and token load failed, still add it from swapConfig
+          if (swapConfig) {
+            const isTokenIn = swapConfig.tokenIn?.address?.toLowerCase() === addr.toLowerCase();
+            const isTokenOut = swapConfig.tokenOut?.address?.toLowerCase() === addr.toLowerCase();
+            if (isTokenIn || isTokenOut) {
+              const tokenData = isTokenIn ? swapConfig.tokenIn : swapConfig.tokenOut;
+              fetchedTokens.push({
+                address: addr as Address,
+                symbol: tokenData.symbol,
+                decimals: tokenData.decimals,
+                balance: tokenData.balance || '0',
+              });
+            }
+          }
         }
       }
       
-      // Clean up localStorage by removing invalid addresses
-      if (validAddresses.length !== storedTokenAddresses.length) {
-        localStorage.setItem('deployedTokens', JSON.stringify(validAddresses));
+      // Clean up localStorage by removing invalid addresses (only from original stored addresses)
+      const originalAddresses = storedTokenAddresses.filter(addr => 
+        addr && typeof addr === 'string' && addr.startsWith('0x') && addr.length === 42
+      );
+      if (originalAddresses.length !== storedTokenAddresses.length) {
+        localStorage.setItem('deployedTokens', JSON.stringify(originalAddresses));
         console.log('Cleaned up invalid addresses from localStorage');
       }
       
       setUserTokens(fetchedTokens);
     };
     loadTokens();
-  }, [userAddress]);
+  }, [userAddress, swapConfig]);
 
   // Get real expected output using router's getAmountsOut (accounts for price impact)
   const getRealExpectedOutput = useCallback(async (amountIn: number): Promise<number | null> => {
@@ -251,6 +318,44 @@ export default function Swap() {
       calculateFromAmount();
     }
   }, [calculateFromAmount, isCalculatingFrom]);
+
+  // Auto-fill tokens from swapConfig when available
+  useEffect(() => {
+    if (swapConfig && !fromToken && !toToken) {
+      // Find matching tokens by address in userTokens
+      const tokenInMatch = userTokens.find(
+        t => t.address.toLowerCase() === swapConfig.tokenIn.address.toLowerCase()
+      );
+      const tokenOutMatch = userTokens.find(
+        t => t.address.toLowerCase() === swapConfig.tokenOut.address.toLowerCase()
+      );
+
+      // If tokens found in userTokens, use them; otherwise create TokenInfo from swapConfig
+      if (tokenInMatch) {
+        setFromToken(tokenInMatch);
+      } else if (swapConfig.tokenIn.address) {
+        // Create TokenInfo from swapConfig if not found in userTokens
+        setFromToken({
+          address: swapConfig.tokenIn.address as Address,
+          symbol: swapConfig.tokenIn.symbol,
+          decimals: swapConfig.tokenIn.decimals,
+          balance: swapConfig.tokenIn.balance || '0',
+        });
+      }
+
+      if (tokenOutMatch) {
+        setToToken(tokenOutMatch);
+      } else if (swapConfig.tokenOut.address) {
+        // Create TokenInfo from swapConfig if not found in userTokens
+        setToToken({
+          address: swapConfig.tokenOut.address as Address,
+          symbol: swapConfig.tokenOut.symbol,
+          decimals: swapConfig.tokenOut.decimals,
+          balance: swapConfig.tokenOut.balance || '0',
+        });
+      }
+    }
+  }, [swapConfig, userTokens, fromToken, toToken]);
 
   // Log when transaction hash is received
   useEffect(() => {
@@ -701,34 +806,40 @@ export default function Swap() {
               placeholder="0.0"
               className="w-full px-3 py-2 text-2xl text-gray-900 dark:text-gray-100 bg-transparent border-none rounded-md focus:ring-0"
             />
-            <select 
-              onChange={(e) => {
-                const selectedToken = userTokens.find(t => t.address === e.target.value) || null;
-                // Prevent selecting the same token as toToken
-                if (selectedToken && toToken && selectedToken.address.toLowerCase() === toToken.address.toLowerCase()) {
-                  setSwapError(`Cannot select ${selectedToken.symbol} for both "From" and "To". Please choose a different token.`);
-                  return;
-                }
-                setFromToken(selectedToken);
-                setCurrentSwapStep(SwapStep.INITIAL);
-                setSwapError('');
-                reset();
-              }}
-              value={fromToken?.address || ''}
-              className="w-full px-3 py-2 mt-1 text-gray-900 dark:text-gray-100 bg-white dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-            >
-              <option value="">Select Token</option>
-              {userTokens
-                .filter(token => !toToken || token.address.toLowerCase() !== toToken.address.toLowerCase())
-                .map(token => (
-                  <option 
-                    key={token.address} 
-                    value={token.address}
-                  >
-                    {token.symbol} (Bal: {formatBalance(token.balance)})
-                  </option>
-                ))}
-            </select>
+            {swapConfig && fromToken ? (
+              <div className="w-full px-3 py-2 mt-1 text-gray-900 dark:text-gray-100 bg-gray-200 dark:bg-neutral-700 border border-gray-300 dark:border-neutral-600 rounded-md sm:text-sm flex items-center justify-between">
+                <span className="font-medium">{fromToken.symbol}</span>
+              </div>
+            ) : (
+              <select 
+                onChange={(e) => {
+                  const selectedToken = userTokens.find(t => t.address === e.target.value) || null;
+                  // Prevent selecting the same token as toToken
+                  if (selectedToken && toToken && selectedToken.address.toLowerCase() === toToken.address.toLowerCase()) {
+                    setSwapError(`Cannot select ${selectedToken.symbol} for both "From" and "To". Please choose a different token.`);
+                    return;
+                  }
+                  setFromToken(selectedToken);
+                  setCurrentSwapStep(SwapStep.INITIAL);
+                  setSwapError('');
+                  reset();
+                }}
+                value={fromToken?.address || ''}
+                className="w-full px-3 py-2 mt-1 text-gray-900 dark:text-gray-100 bg-white dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+              >
+                <option value="">Select Token</option>
+                {userTokens
+                  .filter(token => !toToken || token.address.toLowerCase() !== toToken.address.toLowerCase())
+                  .map(token => (
+                    <option 
+                      key={token.address} 
+                      value={token.address}
+                    >
+                      {token.symbol} (Bal: {formatBalance(token.balance)})
+                    </option>
+                  ))}
+              </select>
+            )}
             {fromToken && <p className="text-sm text-gray-500 dark:text-gray-300">Balance: {formatBalance(fromToken.balance)} {fromToken.symbol}</p>}
           </div>
 
@@ -749,34 +860,40 @@ export default function Swap() {
               placeholder="0.0"
               className="w-full px-3 py-2 text-2xl text-gray-900 dark:text-gray-100 bg-transparent border-none rounded-md focus:ring-0"
             />
-            <select 
-              onChange={(e) => {
-                const selectedToken = userTokens.find(t => t.address === e.target.value) || null;
-                // Prevent selecting the same token as fromToken
-                if (selectedToken && fromToken && selectedToken.address.toLowerCase() === fromToken.address.toLowerCase()) {
-                  setSwapError(`Cannot select ${selectedToken.symbol} for both "From" and "To". Please choose a different token.`);
-                  return;
-                }
-                setToToken(selectedToken);
-                setCurrentSwapStep(SwapStep.INITIAL);
-                setSwapError('');
-                reset();
-              }}
-              value={toToken?.address || ''}
-              className="w-full px-3 py-2 mt-1 text-gray-900 dark:text-gray-100 bg-white dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-            >
-              <option value="">Select Token</option>
-              {userTokens
-                .filter(token => !fromToken || token.address.toLowerCase() !== fromToken.address.toLowerCase())
-                .map(token => (
-                  <option 
-                    key={token.address} 
-                    value={token.address}
-                  >
-                    {token.symbol} (Bal: {formatBalance(token.balance)})
-                  </option>
-                ))}
-            </select>
+            {swapConfig && toToken ? (
+              <div className="w-full px-3 py-2 mt-1 text-gray-900 dark:text-gray-100 bg-gray-200 dark:bg-neutral-700 border border-gray-300 dark:border-neutral-600 rounded-md sm:text-sm flex items-center justify-between">
+                <span className="font-medium">{toToken.symbol}</span>
+              </div>
+            ) : (
+              <select 
+                onChange={(e) => {
+                  const selectedToken = userTokens.find(t => t.address === e.target.value) || null;
+                  // Prevent selecting the same token as fromToken
+                  if (selectedToken && fromToken && selectedToken.address.toLowerCase() === fromToken.address.toLowerCase()) {
+                    setSwapError(`Cannot select ${selectedToken.symbol} for both "From" and "To". Please choose a different token.`);
+                    return;
+                  }
+                  setToToken(selectedToken);
+                  setCurrentSwapStep(SwapStep.INITIAL);
+                  setSwapError('');
+                  reset();
+                }}
+                value={toToken?.address || ''}
+                className="w-full px-3 py-2 mt-1 text-gray-900 dark:text-gray-100 bg-white dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+              >
+                <option value="">Select Token</option>
+                {userTokens
+                  .filter(token => !fromToken || token.address.toLowerCase() !== fromToken.address.toLowerCase())
+                  .map(token => (
+                    <option 
+                      key={token.address} 
+                      value={token.address}
+                    >
+                      {token.symbol} (Bal: {formatBalance(token.balance)})
+                    </option>
+                  ))}
+              </select>
+            )}
             {toToken && <p className="text-sm text-gray-500 dark:text-gray-300">Balance: {formatBalance(toToken.balance)} {toToken.symbol}</p>}
           </div>
 
@@ -821,7 +938,59 @@ export default function Swap() {
           >
             {getButtonText()}
           </button>
-          {hash && currentSwapStep !== SwapStep.SWAP_CONFIRMED && <p className="text-sm text-gray-600 dark:text-gray-300 mt-2 text-center">Tx Hash: {hash}</p>}
+
+          {/* Transaction Status Dialog */}
+          {(isPending || isConfirming) && hash && (
+            <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900 rounded-lg">
+              <div className="flex items-center justify-center mb-3">
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 dark:border-blue-400 mr-2"></div>
+                <p className="text-lg font-semibold text-blue-700 dark:text-blue-300">
+                  {isConfirming ? 'Confirming...' : isPending ? 'Processing...' : currentSwapStep === SwapStep.APPROVAL_PENDING ? 'Approving...' : currentSwapStep === SwapStep.SWAP_PENDING ? 'Swapping...' : 'Processing...'}
+                </p>
+              </div>
+              
+              <div className="mt-3 p-3 bg-white dark:bg-neutral-800 rounded-md">
+                <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Transaction Hash:</p>
+                <div className="flex items-center gap-2">
+                  <code className="text-xs text-gray-700 dark:text-gray-300 font-mono break-all flex-1">
+                    {hash}
+                  </code>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(hash);
+                      setCopiedHash(hash);
+                      setTimeout(() => setCopiedHash(null), 2000);
+                    }}
+                    className="px-2 py-1 text-xs bg-gray-200 dark:bg-neutral-700 hover:bg-gray-300 dark:hover:bg-neutral-600 rounded text-gray-700 dark:text-gray-300 transition-colors"
+                  >
+                    {copiedHash === hash ? 'Copied!' : 'Copy'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Progress Bar */}
+              <div className="mt-3">
+                <div className="w-full bg-gray-200 dark:bg-neutral-700 rounded-full h-2">
+                  <div 
+                    className="bg-blue-600 dark:bg-blue-400 h-2 rounded-full transition-all duration-300"
+                    style={{ width: isConfirming ? '80%' : '40%' }}
+                  ></div>
+                </div>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 text-center">
+                  {isConfirming ? 'Confirming on blockchain...' : 'Transaction submitted...'}
+                </p>
+              </div>
+
+              <a
+                href={`https://hashscan.io/testnet/tx/${hash}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 block text-center text-sm text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                View on HashScan →
+              </a>
+            </div>
+          )}
         </div>
       )}
     </div>
