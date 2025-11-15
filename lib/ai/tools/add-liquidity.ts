@@ -5,6 +5,8 @@ import {
   checkMultipleTokenApprovals,
   checkInfiniteApproval,
   formatAllowance,
+  getPairAddressMetaMask,
+  getPoolReserves,
 } from '@/lib/metamask-liquidity';
 import { serializeBigInt } from '@/lib/utils';
 import { parseUnits } from 'viem';
@@ -110,6 +112,82 @@ export const addLiquidity = tool({
       // Convert amounts to wei for approval checking
       const amountAWei = convertToWei(amountA, tokenA.decimals);
       const amountBWei = convertToWei(amountB, tokenB.decimals);
+
+      // Check if pool already exists and validate ratio
+      console.log('🔍 Checking if pool exists and validating ratio...');
+      const pairAddress = await getPairAddressMetaMask(
+        tokenA.address,
+        tokenB.address,
+        routerAddress,
+        network,
+      );
+
+      if (pairAddress && pairAddress !== '0x0000000000000000000000000000000000000000') {
+        // Pool exists, check the ratio
+        const poolReserves = await getPoolReserves(
+          pairAddress,
+          tokenA.address,
+          tokenB.address,
+          network,
+        );
+
+        if (poolReserves) {
+          // Calculate user's desired ratio
+          const amountANum = parseFloat(amountA);
+          const amountBNum = parseFloat(amountB);
+          const userRatio = amountANum > 0 ? amountBNum / amountANum : 0;
+          const poolRatio = poolReserves.ratio;
+
+          // Allow 5% tolerance for ratio matching
+          const ratioTolerance = 0.05;
+          const ratioDifference = Math.abs(userRatio - poolRatio) / poolRatio;
+
+          console.log('📊 Pool ratio check:', {
+            poolRatio: poolRatio.toFixed(6),
+            userRatio: userRatio.toFixed(6),
+            ratioDifference: (ratioDifference * 100).toFixed(2) + '%',
+          });
+
+          if (ratioDifference > ratioTolerance) {
+            // Ratio doesn't match - create detailed error message
+            const exampleAmountA = 1;
+            const exampleAmountB = poolRatio * exampleAmountA;
+            
+            const errorMessage = `❌ **Ratio Mismatch Error**
+
+**Why this happens:**
+Uniswap V2 pools maintain a constant price ratio. When you add liquidity to an existing pool, you must maintain the same ratio as the pool's current reserves. Adding liquidity with a different ratio would change the pool's price, which is not allowed.
+
+**Current Pool Ratio:**
+The ${tokenA.symbol}/${tokenB.symbol} pool currently has a ratio of **1 ${tokenA.symbol} : ${poolRatio.toFixed(4)} ${tokenB.symbol}**
+
+**Your Attempted Ratio:**
+You tried to add liquidity with a ratio of **1 ${tokenA.symbol} : ${userRatio.toFixed(4)} ${tokenB.symbol}**
+
+**Solution:**
+To add liquidity to this existing pool, you must use the same ratio as the pool (1:${poolRatio.toFixed(4)}).
+
+**Examples with correct amounts:**
+
+1. If you want to add **1 ${tokenA.symbol}**, you need to add **${exampleAmountB.toFixed(4)} ${tokenB.symbol}**
+   - Ratio: 1 ${tokenA.symbol} : ${exampleAmountB.toFixed(4)} ${tokenB.symbol} ✅
+
+2. If you want to add **10 ${tokenA.symbol}**, you need to add **${(10 * poolRatio).toFixed(4)} ${tokenB.symbol}**
+   - Ratio: 10 ${tokenA.symbol} : ${(10 * poolRatio).toFixed(4)} ${tokenB.symbol} ✅
+
+3. If you want to add **${exampleAmountB.toFixed(4)} ${tokenB.symbol}**, you need to add **1 ${tokenA.symbol}**
+   - Ratio: 1 ${tokenA.symbol} : ${exampleAmountB.toFixed(4)} ${tokenB.symbol} ✅
+
+**Note:** If you want a different ratio (1:${userRatio.toFixed(4)}), you would need to create a new pool, but Uniswap V2 only allows one pool per token pair.`;
+
+            return {
+              success: false,
+              error: 'Ratio mismatch',
+              message: errorMessage,
+            };
+          }
+        }
+      }
 
       console.log('🔍 Checking token approvals...');
       console.log('Amount A:', amountA, '->', amountAWei, 'wei');
@@ -252,6 +330,7 @@ export const addLiquidity = tool({
             formattedAllowance: tokenAFormatted,
             isInfinite: tokenAInfinite,
             symbol: tokenA.symbol,
+            decimals: tokenA.decimals,
           },
           tokenB: {
             hasApproval: tokenBApproval.hasApproval,
@@ -260,6 +339,7 @@ export const addLiquidity = tool({
             formattedAllowance: tokenBFormatted,
             isInfinite: tokenBInfinite,
             symbol: tokenB.symbol,
+            decimals: tokenB.decimals,
           },
         },
         message: '',

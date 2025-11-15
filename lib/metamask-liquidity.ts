@@ -441,6 +441,83 @@ export async function getPairAddressMetaMask(
 }
 
 /**
+ * Get pool reserves for a Uniswap V2 pair
+ */
+const uniswapV2PairAbi = [
+  {
+    type: 'function',
+    name: 'getReserves',
+    inputs: [],
+    outputs: [
+      { name: 'reserve0', type: 'uint112' },
+      { name: 'reserve1', type: 'uint112' },
+      { name: 'blockTimestampLast', type: 'uint32' },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'token0',
+    inputs: [],
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+  },
+] as const;
+
+export async function getPoolReserves(
+  pairAddress: string,
+  tokenAAddress: string,
+  tokenBAddress: string,
+  network: keyof typeof CHAINS = 'hedera-testnet',
+): Promise<{ reserveA: bigint; reserveB: bigint; ratio: number } | null> {
+  const networkConfig = CHAINS[network];
+  const publicClient = createPublicClient({
+    chain: {
+      id: networkConfig.id,
+      name: networkConfig.name,
+      network: networkConfig.network,
+      nativeCurrency: networkConfig.nativeCurrency,
+      rpcUrls: {
+        default: { http: networkConfig.rpcUrls.default },
+        public: { http: networkConfig.rpcUrls.public },
+      },
+    },
+    transport: http(networkConfig.rpcUrls.default[0]),
+  });
+
+  try {
+    // Get token0 address to determine reserve order
+    const token0Address = await publicClient.readContract({
+      address: pairAddress as Address,
+      abi: uniswapV2PairAbi,
+      functionName: 'token0',
+    });
+
+    // Get reserves
+    const reserves = await publicClient.readContract({
+      address: pairAddress as Address,
+      abi: uniswapV2PairAbi,
+      functionName: 'getReserves',
+    });
+
+    const [reserve0, reserve1] = reserves;
+
+    // Determine which reserve is tokenA and which is tokenB
+    const isTokenAFirst = token0Address.toLowerCase() === tokenAAddress.toLowerCase();
+    const reserveA = isTokenAFirst ? reserve0 : reserve1;
+    const reserveB = isTokenAFirst ? reserve1 : reserve0;
+
+    // Calculate ratio (reserveB / reserveA)
+    const ratio = reserveA > 0n ? Number(reserveB) / Number(reserveA) : 0;
+
+    return { reserveA, reserveB, ratio };
+  } catch (error) {
+    console.error('Failed to get pool reserves:', error);
+    return null;
+  }
+}
+
+/**
  * Prepare liquidity addition data for MetaMask execution
  */
 export function prepareLiquidityData(params: MetaMaskLiquidityParams) {

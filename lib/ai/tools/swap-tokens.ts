@@ -37,11 +37,14 @@ export const swapTokens = tool({
         .optional()
         .describe('Current price of the output token in USD'),
     }),
-    amountIn: z.string().describe('Amount of input token to swap'),
+    amountIn: z
+      .string()
+      .optional()
+      .describe('Amount of input token to swap (optional - user will fill in the form)'),
     amountOut: z
       .string()
       .optional()
-      .describe('Expected amount of output token (calculated automatically)'),
+      .describe('Expected amount of output token (optional - will be calculated automatically in the form)'),
     slippage: z
       .number()
       .optional()
@@ -66,9 +69,31 @@ export const swapTokens = tool({
     swapperAddress,
   }) => {
     try {
+      // Validate that tokens are different
+      if (
+        tokenIn.address.toLowerCase() === tokenOut.address.toLowerCase() ||
+        tokenIn.symbol.toLowerCase() === tokenOut.symbol.toLowerCase()
+      ) {
+        return {
+          success: false,
+          error: 'Same token swap',
+          message: `❌ **Cannot Swap Token for Itself**
+
+You're trying to swap **${tokenIn.symbol}** for **${tokenOut.symbol}**, but they are the same token.
+
+**Why this fails:**
+- Swapping a token for itself doesn't make sense and is not supported by Uniswap V2
+- You need to swap between two different tokens to exchange value
+
+**Solution:**
+- Choose a different token to swap to
+- For example, if you want to swap ${tokenIn.symbol}, choose a different token like USDC, USDT, or another token you have`,
+        };
+      }
+
       console.log('🔄 Swapping tokens on Uniswap V2...');
-      console.log('Token In:', tokenIn.symbol, '- Amount:', amountIn);
-      console.log('Token Out:', tokenOut.symbol, '- Expected:', amountOut);
+      console.log('Token In:', tokenIn.symbol);
+      console.log('Token Out:', tokenOut.symbol);
       console.log('Slippage:', slippage, '%');
       console.log('Deadline:', deadline, 'minutes');
       console.log('Swapper Address:', swapperAddress);
@@ -78,12 +103,12 @@ export const swapTokens = tool({
         success: true,
         requiresFrontend: true,
         component: 'Swap',
-        message: `I've prepared the swap interface for you to exchange ${tokenIn.symbol} → ${tokenOut.symbol}. The swap component will load all your tokens from localStorage and allow you to perform the exchange through MetaMask.`,
+        message: `I've prepared the swap interface for you to exchange ${tokenIn.symbol} → ${tokenOut.symbol}. Please enter the amount you want to swap in the form, and the equivalent amount will be calculated automatically.`,
         swapConfig: {
           tokenIn,
           tokenOut,
-          amountIn,
-          amountOut,
+          amountIn: amountIn || '',
+          amountOut: amountOut || '',
           slippage,
           deadline,
         },

@@ -82,7 +82,11 @@ export const generateRegularPrompt = (walletAddress: string): string => {
      * HBAR: 0x0000000000000000000000000000000000000000
      * USDC: 0xb9be1183c5c05b55dd2ff9a316d93d92a784d9cb
      * USDT: 0x7169D38820dfd117C3FA1f22a697dBA58d90BA06
-   - Ask for amounts if not provided
+   - **MANDATORY: ALWAYS ask the user for the amounts to provide for BOTH tokens**
+     * Ask: "How much [TokenA] do you want to provide?"
+     * Ask: "How much [TokenB] do you want to provide?"
+     * Do NOT proceed with addLiquidity tool until you have both amounts from the user
+     * If user only provides one amount, ask for the other token amount
    - Use sensible defaults: slippage: 0.5%, deadline: 20 minutes
 
    **MANDATORY WORKFLOW:**
@@ -94,7 +98,11 @@ export const generateRegularPrompt = (walletAddress: string): string => {
    Example Usage:
    - User: "Add liquidity to REY/HEY pool"
    - AI: "Let me check your deployed tokens first..." [ALWAYS uses getDeployedTokens tool first]
-   - AI: "Found REY and HEY! Setting up liquidity..." [Uses addLiquidity with real addresses]
+   - AI: "Found REY and HEY! How much REY do you want to provide?"
+   - User: "500000 REY"
+   - AI: "Great! How much HEY do you want to provide?"
+   - User: "500000 HEY"
+   - AI: "Perfect! Setting up liquidity addition..." [Uses addLiquidity with real addresses and amounts]
    - AI: [Guides user to frontend form]
 
 6. **Swap Tokens**: When users ask to "swap tokens", "exchange tokens", "trade tokens", "convert tokens", or mention token swapping, use the swapTokens tool to guide them through the process.
@@ -104,20 +112,21 @@ export const generateRegularPrompt = (walletAddress: string): string => {
    - This ensures you have the real contract addresses for any tokens the user has deployed
    - Match token symbols from the user's request to tokens in the deployed list
    - For tokens not found in deployed list, use the standard addresses listed above
-   - Ask for the amount to swap if not provided
+   - **DO NOT ask for amounts** - the user will enter amounts in the form, and the equivalent amount will be calculated automatically
+   - Only ask which token to swap FROM and which token to swap TO
    - Use sensible defaults: slippage: 0.5%, deadline: 20 minutes
 
    **MANDATORY WORKFLOW:**
    1. ALWAYS call getDeployedTokens first
    2. Match user's token symbols to real addresses
-   3. Call swapTokens with verified addresses
-   4. Guide user to frontend form
+   3. Call swapTokens with verified addresses (NO amounts needed)
+   4. Guide user to frontend form where they can enter amounts
 
    Example Usage:
-   - User: "Swap 1 ETH for USDC"
+   - User: "Swap ETH for USDC"
    - AI: "Let me check your deployed tokens first..." [ALWAYS uses getDeployedTokens tool first]
-   - AI: "Found your tokens! Setting up swap..." [Uses swapTokens with real addresses]
-   - AI: [Guides user to frontend form]
+   - AI: "Found your tokens! Setting up swap..." [Uses swapTokens with real addresses, NO amounts]
+   - AI: "I've prepared the swap interface. Please enter the amount you want to swap in the form, and the equivalent amount will be calculated automatically."
 
 Important:
 - Users must have their wallet connected to create tokens, add liquidity, or swap tokens

@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { useAccount, useWriteContract, useWaitForTransactionReceipt } from 'wagmi';
+import { useAccount, useWriteContract, useWaitForTransactionReceipt, usePublicClient } from 'wagmi';
 import { getTokenBalance } from '@/lib/token-balance-utils';
-import { checkTokenAllowancesMetaMask } from '@/lib/metamask-liquidity';
+import { checkTokenAllowancesMetaMask, getPairAddressMetaMask, getPoolReserves } from '@/lib/metamask-liquidity';
 import { parseUnits, formatUnits, type Address } from 'viem';
 import { erc20TokenAbi } from '@/helpers/erc20TokenAbi';
 
@@ -30,16 +30,25 @@ enum SwapStep {
 
 export default function Swap() {
   const { address: userAddress, isConnected } = useAccount();
+  const publicClient = usePublicClient();
   const { data: hash, writeContract, isPending, error, reset } = useWriteContract();
+
+  // Helper function to format balance to 3 decimal places
+  const formatBalance = (balance: string): string => {
+    const num = parseFloat(balance);
+    if (isNaN(num)) return balance;
+    return num.toFixed(3);
+  };
 
   const [userTokens, setUserTokens] = useState<TokenInfo[]>([]);
   const [fromToken, setFromToken] = useState<TokenInfo | null>(null);
   const [toToken, setToToken] = useState<TokenInfo | null>(null);
   const [fromAmount, setFromAmount] = useState('');
-  const [estimatedOutput, setEstimatedOutput] = useState('');
+  const [toAmount, setToAmount] = useState('');
   const [swapError, setSwapError] = useState('');
   const [currentSwapStep, setCurrentSwapStep] = useState<SwapStep>(SwapStep.INITIAL);
   const [swapSuccessHash, setSwapSuccessHash] = useState<`0x${string}` | null>(null);
+  const [isCalculatingFrom, setIsCalculatingFrom] = useState(false); // Track if calculating from "To" amount
 
   const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash });
 
@@ -86,62 +95,187 @@ export default function Swap() {
     loadTokens();
   }, [userAddress]);
 
-  // Estimate swap output (simplified)
-  const getOutput = useCallback(async () => {
-    if (!fromToken || !toToken || !fromAmount || parseFloat(fromAmount) <= 0 || !userAddress) {
-      setEstimatedOutput('');
+  // Get real expected output using router's getAmountsOut (accounts for price impact)
+  const getRealExpectedOutput = useCallback(async (amountIn: number): Promise<number | null> => {
+    if (!fromToken || !toToken || !publicClient || amountIn <= 0) return null;
+
+    try {
+      // Determine swap direction
+      const [pairAddressForward, pairAddressReverse] = await Promise.all([
+        getPairAddressMetaMask(fromToken.address, toToken.address, HEDERA_ROUTER_ADDRESS, 'hedera-testnet'),
+        getPairAddressMetaMask(toToken.address, fromToken.address, HEDERA_ROUTER_ADDRESS, 'hedera-testnet'),
+      ]);
+
+      const hasForwardLiquidity = pairAddressForward && pairAddressForward !== '0x0000000000000000000000000000000000000000';
+      const hasReverseLiquidity = pairAddressReverse && pairAddressReverse !== '0x0000000000000000000000000000000000000000';
+
+      if (!hasForwardLiquidity && !hasReverseLiquidity) return null;
+
+      // Determine path based on liquidity direction
+      const path = hasForwardLiquidity
+        ? [fromToken.address, toToken.address]
+        : [toToken.address, fromToken.address];
+
+      // Convert amount to wei
+      const amountInWei = parseUnits(amountIn.toString(), fromToken.decimals);
+
+      // Call router's getAmountsOut to get real expected output
+      const amounts = await publicClient.readContract({
+        address: HEDERA_ROUTER_ADDRESS as Address,
+        abi: [
+          {
+            type: 'function',
+            name: 'getAmountsOut',
+            inputs: [
+              { name: 'amountIn', type: 'uint256' },
+              { name: 'path', type: 'address[]' },
+            ],
+            outputs: [{ name: 'amounts', type: 'uint256[]' }],
+            stateMutability: 'view',
+          },
+        ],
+        functionName: 'getAmountsOut',
+        args: [amountInWei, path],
+      });
+
+      if (!amounts || amounts.length < 2) return null;
+
+      // Get the output amount (last element in the array)
+      const amountOutWei = amounts[amounts.length - 1];
+      
+      // Convert back to human-readable format
+      const amountOut = parseFloat(formatUnits(amountOutWei, toToken.decimals));
+
+      return amountOut;
+    } catch (error) {
+      console.error('Error getting real expected output:', error);
+      return null;
+    }
+  }, [fromToken, toToken, publicClient]);
+
+  // Calculate "To" amount when "From" amount changes
+  const calculateToAmount = useCallback(async () => {
+    if (!fromToken || !toToken || !fromAmount || parseFloat(fromAmount) <= 0 || isCalculatingFrom) {
       return;
     }
 
     try {
-      // Validate inputs
       const amountIn = parseFloat(fromAmount);
       if (amountIn <= 0) {
-        setEstimatedOutput('');
+        setToAmount('');
         return;
       }
 
-      // Check if swapping same token
-      if (fromToken.address.toLowerCase() === toToken.address.toLowerCase()) {
-        setEstimatedOutput('Same token');
+      // Get real expected output using getAmountsOut (accounts for price impact)
+      const realOutput = await getRealExpectedOutput(amountIn);
+      if (realOutput === null) {
+        // Fallback to conservative estimate if pool doesn't exist or call fails
+        const estimated = amountIn * 0.85;
+        setToAmount(estimated.toFixed(6));
         return;
       }
 
-      // Very conservative estimation to prevent contract reverts
-      // In a real implementation, you would call the router's getAmountsOut function
-      let estimated: number;
-      
-      // Much more conservative estimation
-      if (fromToken.symbol === 'HBAR' || toToken.symbol === 'HBAR') {
-        // HBAR pairs - very conservative
-        estimated = amountIn * 0.85; // 15% slippage for HBAR pairs
-      } else {
-        // ERC-20 to ERC-20 swaps - very conservative
-        estimated = amountIn * 0.80; // 20% slippage for ERC-20 pairs
-      }
-
-      // Ensure minimum output
-      if (estimated < 0.000001) {
-        estimated = 0.000001;
-      }
-
-      setEstimatedOutput(estimated.toFixed(6));
+      // Use the real expected output from getAmountsOut
+      setToAmount(realOutput.toFixed(6));
     } catch (err) {
-      console.error('Error getting estimated swap output:', err);
-      setEstimatedOutput('Error');
+      console.error('Error calculating to amount:', err);
+      setToAmount('');
     }
-  }, [fromToken, toToken, fromAmount, userAddress]);
+  }, [fromToken, toToken, fromAmount, isCalculatingFrom, getRealExpectedOutput]);
 
+  // Calculate "From" amount when "To" amount changes (uses pool ratio as approximation)
+  const calculateFromAmount = useCallback(async () => {
+    if (!fromToken || !toToken || !toAmount || parseFloat(toAmount) <= 0 || !isCalculatingFrom) {
+      return;
+    }
+
+    try {
+      const amountOut = parseFloat(toAmount);
+      if (amountOut <= 0) {
+        setFromAmount('');
+        return;
+      }
+
+      // For reverse calculation, use pool reserves to get approximate ratio
+      // This is an approximation - the real amount will be calculated in handleExecuteSwap
+      const [pairAddressForward, pairAddressReverse] = await Promise.all([
+        getPairAddressMetaMask(fromToken.address, toToken.address, HEDERA_ROUTER_ADDRESS, 'hedera-testnet'),
+        getPairAddressMetaMask(toToken.address, fromToken.address, HEDERA_ROUTER_ADDRESS, 'hedera-testnet'),
+      ]);
+
+      const pairAddress = pairAddressForward && pairAddressForward !== '0x0000000000000000000000000000000000000000'
+        ? pairAddressForward
+        : pairAddressReverse && pairAddressReverse !== '0x0000000000000000000000000000000000000000'
+        ? pairAddressReverse
+        : null;
+
+      if (!pairAddress) {
+        // Fallback to conservative estimate if pool doesn't exist
+        const estimated = amountOut / 0.85;
+        setFromAmount(estimated.toFixed(6));
+        return;
+      }
+
+      const reserves = await getPoolReserves(
+        pairAddress,
+        fromToken.address,
+        toToken.address,
+        'hedera-testnet'
+      );
+
+      if (!reserves || reserves.ratio === 0) {
+        const estimated = amountOut / 0.85;
+        setFromAmount(estimated.toFixed(6));
+        return;
+      }
+
+      // Approximate input needed (will be refined in handleExecuteSwap with getAmountsOut)
+      const approximateAmountIn = amountOut / reserves.ratio;
+      setFromAmount(approximateAmountIn.toFixed(6));
+    } catch (err) {
+      console.error('Error calculating from amount:', err);
+      setFromAmount('');
+    }
+  }, [fromToken, toToken, toAmount, isCalculatingFrom]);
+
+  // Auto-calculate when fromAmount changes
   useEffect(() => {
-    getOutput();
-  }, [getOutput]);
+    if (!isCalculatingFrom) {
+      calculateToAmount();
+    }
+  }, [calculateToAmount, isCalculatingFrom]);
+
+  // Auto-calculate when toAmount changes
+  useEffect(() => {
+    if (isCalculatingFrom) {
+      calculateFromAmount();
+    }
+  }, [calculateFromAmount, isCalculatingFrom]);
+
+  // Log when transaction hash is received
+  useEffect(() => {
+    if (hash) {
+      console.log('📝 Transaction hash received:', hash);
+    }
+  }, [hash]);
 
   // Handle transaction confirmations
   useEffect(() => {
-    if (isConfirmed) {
+    if (isConfirmed && hash) {
+      console.log('✅ Transaction confirmed:', hash);
       if (currentSwapStep === SwapStep.APPROVAL_PENDING) {
         setCurrentSwapStep(SwapStep.APPROVAL_CONFIRMED);
-        reset(); // Reset wagmi hook for the next transaction
+        // Reset wagmi hook after approval to allow next transaction
+        // Add delay to ensure nonce is updated on-chain before next transaction
+        setTimeout(() => {
+          console.log('🔄 Resetting writeContract hook after approval...');
+          reset();
+          // Wait additional time for nonce to update before allowing swap
+          setTimeout(() => {
+            console.log('✅ Approval confirmed, ready for swap. Nonce should be updated.');
+            setCurrentSwapStep(SwapStep.SWAP_READY);
+          }, 2000); // 2 second delay to ensure nonce is updated
+        }, 1000);
       } else if (currentSwapStep === SwapStep.SWAP_PENDING) {
         setCurrentSwapStep(SwapStep.SWAP_CONFIRMED);
         setSwapSuccessHash(hash || null); // Store the successful swap hash
@@ -149,24 +283,54 @@ export default function Swap() {
         // Reset form and state after a short delay for user to see success
         setTimeout(() => {
           setFromAmount('');
-          setEstimatedOutput('');
+          setToAmount('');
           setCurrentSwapStep(SwapStep.INITIAL);
           setSwapSuccessHash(null);
           reset();
         }, 3000); // 3 second delay
       }
     }
+  }, [isConfirmed, currentSwapStep, reset, hash]);
+
+  // Handle transaction errors with detailed logging
+  useEffect(() => {
     if (error) {
-        setCurrentSwapStep(SwapStep.ERROR);
-        setSwapError(error.message);
+      console.error('❌ Transaction Error:', {
+        message: error.message,
+        name: error.name,
+        cause: error.cause,
+        stack: error.stack,
+        fullError: error,
+      });
+      setCurrentSwapStep(SwapStep.ERROR);
+      setSwapError(error.message || 'Transaction failed or was dropped. Please try again.');
+      // Reset the writeContract hook to clear error state
+      setTimeout(() => {
+        console.log('🔄 Resetting writeContract hook after error...');
+        reset();
+      }, 1000);
     }
-  }, [isConfirmed, currentSwapStep, reset, error, hash]);
+  }, [error, reset]);
 
   const handleInitiateSwap = async () => {
-    if (!userAddress || !fromToken || !toToken || !fromAmount || parseFloat(fromAmount) <= 0) {
-      setSwapError('Please fill all fields and connect wallet.');
+    if (!userAddress || !fromToken || !toToken || (!fromAmount && !toAmount)) {
+      setSwapError('Please enter an amount in either field and connect wallet.');
       return;
     }
+
+    // Ensure we have both amounts calculated
+    if (!fromAmount || !toAmount) {
+      setSwapError('Please wait for amounts to be calculated.');
+      return;
+    }
+
+    // Validate that tokens are different
+    if (fromToken.address.toLowerCase() === toToken.address.toLowerCase()) {
+      setSwapError(`Cannot swap ${fromToken.symbol} for itself. Please select a different token to swap to.`);
+      setCurrentSwapStep(SwapStep.ERROR);
+      return;
+    }
+
     setSwapError('');
     setSwapSuccessHash(null);
     setCurrentSwapStep(SwapStep.CHECKING_ALLOWANCE);
@@ -239,8 +403,22 @@ export default function Swap() {
 
   const handleApprove = () => {
     if (!fromToken || !userAddress || !fromAmount) return;
+    
+    // Prevent sending if transaction is already pending
+    if (isPending || isConfirming) {
+      console.log('⏸️ Transaction already in progress, cannot send approval');
+      return;
+    }
+    
     setCurrentSwapStep(SwapStep.APPROVAL_PENDING);
     const amountInBigInt = parseUnits(fromAmount, fromToken.decimals);
+    
+    console.log('📤 Sending approval transaction:', {
+      token: fromToken.symbol,
+      amount: amountInBigInt.toString(),
+      spender: HEDERA_ROUTER_ADDRESS,
+    });
+    
     writeContract({
       address: fromToken.address,
       abi: erc20TokenAbi,
@@ -250,7 +428,19 @@ export default function Swap() {
   };
 
   const handleExecuteSwap = async () => {
-    if (!fromToken || !toToken || !userAddress || !fromAmount || !estimatedOutput) return;
+    if (!fromToken || !toToken || !userAddress || !fromAmount || !toAmount) return;
+    
+    // Prevent sending if transaction is already pending
+    if (isPending || isConfirming) {
+      console.log('⏸️ Transaction already in progress, cannot send swap');
+      return;
+    }
+
+    // Add a small delay to ensure nonce is updated after previous transaction
+    // This prevents "tx dropped or replaced" errors
+    console.log('⏳ Waiting for nonce to update before sending swap...');
+    await new Promise(resolve => setTimeout(resolve, 2000)); // 2 second delay
+    
     setCurrentSwapStep(SwapStep.SWAP_PENDING);
 
     try {
@@ -277,13 +467,49 @@ export default function Swap() {
         : [toToken.address, fromToken.address];
       
       const deadline = BigInt(Math.floor(Date.now() / 1000) + 20 * 60); // 20 minutes from now
-      const slippage = 2.0; // Increased to 2% for better success rate
+      const slippage = 2.0; // 2% slippage tolerance
 
-      const estimatedOutBigInt = parseUnits(estimatedOutput, toToken.decimals);
+      // Get real expected output using getAmountsOut (accounts for price impact)
+      console.log('🔍 Getting real expected output from router...');
+      if (!publicClient) {
+        setSwapError('Unable to connect to blockchain. Please try again.');
+        setCurrentSwapStep(SwapStep.ERROR);
+        return;
+      }
+
+      const amounts = await publicClient.readContract({
+        address: HEDERA_ROUTER_ADDRESS as Address,
+        abi: [
+          {
+            type: 'function',
+            name: 'getAmountsOut',
+            inputs: [
+              { name: 'amountIn', type: 'uint256' },
+              { name: 'path', type: 'address[]' },
+            ],
+            outputs: [{ name: 'amounts', type: 'uint256[]' }],
+            stateMutability: 'view',
+          },
+        ],
+        functionName: 'getAmountsOut',
+        args: [amountInBigInt, path],
+      });
+
+      if (!amounts || amounts.length < 2) {
+        setSwapError('Unable to get swap quote. Pool may have insufficient liquidity.');
+        setCurrentSwapStep(SwapStep.ERROR);
+        return;
+      }
+
+      // Get the real expected output (last element in the array)
+      const realExpectedOutWei = amounts[amounts.length - 1];
+      const realExpectedOut = parseFloat(formatUnits(realExpectedOutWei, toToken.decimals));
       
-      // Calculate minimum output with slippage protection
+      console.log('✅ Real expected output:', realExpectedOut, toToken.symbol);
+      
+      // Calculate minimum output with slippage protection based on REAL expected output
       const slippageBasisPoints = BigInt(Math.floor(slippage * 100)); // Convert to basis points
-      const amountOutMin = (estimatedOutBigInt * (BigInt(10000) - slippageBasisPoints)) / BigInt(10000);
+      const amountOutMin = (realExpectedOutWei * (BigInt(10000) - slippageBasisPoints)) / BigInt(10000);
 
       // Ensure minimum output is not zero
       if (amountOutMin === 0n) {
@@ -292,30 +518,22 @@ export default function Swap() {
         return;
       }
 
+      const amountOutMinFormatted = parseFloat(formatUnits(amountOutMin, toToken.decimals));
+      
       console.log('🔄 Executing swap with parameters:', {
-        amountIn: amountInBigInt.toString(),
-        amountOutMin: amountOutMin.toString(),
+        amountIn: fromAmount + ' ' + fromToken.symbol,
+        realExpectedOut: realExpectedOut + ' ' + toToken.symbol,
+        amountOutMin: amountOutMinFormatted + ' ' + toToken.symbol,
+        slippage: `${slippage}%`,
         path: path,
         to: userAddress,
         deadline: deadline.toString(),
-        slippage: `${slippage}%`,
         fromToken: fromToken.symbol,
         toToken: toToken.symbol,
         swapDirection: swapDirection
       });
 
-      // Try to get a quote first to validate the swap
-      try {
-        console.log('🔍 Getting swap quote...');
-        // This would ideally call getAmountsOut, but we'll proceed with conservative estimates
-        console.log('✅ Proceeding with swap');
-      } catch (quoteError) {
-        console.error('❌ Quote failed:', quoteError);
-        setSwapError('Unable to get swap quote. Pool may have insufficient liquidity.');
-        setCurrentSwapStep(SwapStep.ERROR);
-        return;
-      }
-
+      console.log('📤 Sending swap transaction...');
       writeContract({
         address: HEDERA_ROUTER_ADDRESS as Address,
         abi: [
@@ -349,7 +567,13 @@ export default function Swap() {
         gas: BigInt(300000), // Set explicit gas limit
       });
     } catch (error: any) {
-      console.error('❌ Swap execution error:', error);
+      console.error('❌ Swap execution error:', {
+        message: error.message,
+        name: error.name,
+        cause: error.cause,
+        stack: error.stack,
+        fullError: error,
+      });
       
       // Handle specific error types
       if (error.message?.includes('CONTRACT_REVERT_EXECUTED') ||
@@ -360,21 +584,31 @@ export default function Swap() {
       } else if (error.message?.includes('timeout') ||
                  error.message?.includes('CONNECTION_TIMED_OUT')) {
         setSwapError('Network timeout - RPC endpoint is not responding. Please try again.');
+      } else if (error.message?.includes('dropped') || error.message?.includes('replaced')) {
+        setSwapError('Transaction was dropped or replaced. This may be due to nonce conflicts. Please try again.');
       } else {
-        setSwapError(error.message || 'Failed to execute swap');
+        setSwapError(error.message || 'Transaction failed or was dropped. Please try again.');
       }
       
       setCurrentSwapStep(SwapStep.ERROR);
+      // Reset the writeContract hook to clear error state
+      setTimeout(() => {
+        console.log('🔄 Resetting writeContract hook after swap error...');
+        reset();
+      }, 1000);
     }
   };
 
   const swapTokens = () => {
     const tempFrom = fromToken;
     const tempTo = toToken;
+    const tempFromAmount = fromAmount;
+    const tempToAmount = toAmount;
     setFromToken(tempTo);
     setToToken(tempFrom);
-    setFromAmount(estimatedOutput);
-    setEstimatedOutput(fromAmount);
+    setFromAmount(tempToAmount);
+    setToAmount(tempFromAmount);
+    setIsCalculatingFrom(false); // Reset calculation direction
     setCurrentSwapStep(SwapStep.INITIAL); // Reset state on token swap
     // Clear swap direction so it gets recalculated
     (window as any).swapDirection = null;
@@ -383,22 +617,22 @@ export default function Swap() {
 
   const getButtonText = () => {
     if (!isConnected) return 'Connect Wallet';
-    if (!fromToken || !toToken || !fromAmount || parseFloat(fromAmount) <= 0) return 'Enter Amounts';
-    if (isPending || isConfirming) return 'Check Wallet...';
+    if (!fromToken || !toToken || (!fromAmount && !toAmount)) return 'Enter Amounts';
+    
+    // Show loading states
+    if (currentSwapStep === SwapStep.CHECKING_ALLOWANCE) return 'Checking...';
+    if (currentSwapStep === SwapStep.APPROVAL_PENDING) return 'Approving...';
+    if (currentSwapStep === SwapStep.SWAP_PENDING) return 'Swapping...';
+    if (isPending || isConfirming) return 'Processing...';
 
     switch (currentSwapStep) {
       case SwapStep.INITIAL:
-      case SwapStep.CHECKING_ALLOWANCE:
-        return 'Initiate Swap';
+        return 'Swap';
       case SwapStep.APPROVAL_NEEDED:
         return 'Approve ' + fromToken.symbol;
-      case SwapStep.APPROVAL_PENDING:
-        return 'Approving...';
       case SwapStep.APPROVAL_CONFIRMED:
       case SwapStep.SWAP_READY:
-        return 'Swap ' + fromToken.symbol;
-      case SwapStep.SWAP_PENDING:
-        return 'Swapping...';
+        return 'Swap';
       case SwapStep.SWAP_CONFIRMED:
         return 'Swap Complete!';
       case SwapStep.ERROR:
@@ -410,9 +644,13 @@ export default function Swap() {
 
   const isButtonDisabled = () => {
     if (!isConnected) return true;
-    if (!fromToken || !toToken || !fromAmount || parseFloat(fromAmount) <= 0) return true;
-    if (isPending || isConfirming) return true;
+    if (!fromToken || !toToken || (!fromAmount && !toAmount)) return true;
+    // Disable during checking, approving, or swapping
+    if (currentSwapStep === SwapStep.CHECKING_ALLOWANCE) return true;
+    if (currentSwapStep === SwapStep.APPROVAL_PENDING) return true;
+    if (currentSwapStep === SwapStep.SWAP_PENDING) return true;
     if (currentSwapStep === SwapStep.SWAP_CONFIRMED) return true;
+    if (isPending || isConfirming) return true;
     return false;
   };
 
@@ -456,13 +694,22 @@ export default function Swap() {
             <input 
               type="text" 
               value={fromAmount}
-              onChange={(e) => setFromAmount(e.target.value)}
+              onChange={(e) => {
+                setIsCalculatingFrom(false);
+                setFromAmount(e.target.value);
+              }}
               placeholder="0.0"
               className="w-full px-3 py-2 text-2xl text-gray-900 dark:text-gray-100 bg-transparent border-none rounded-md focus:ring-0"
             />
             <select 
               onChange={(e) => {
-                setFromToken(userTokens.find(t => t.address === e.target.value) || null);
+                const selectedToken = userTokens.find(t => t.address === e.target.value) || null;
+                // Prevent selecting the same token as toToken
+                if (selectedToken && toToken && selectedToken.address.toLowerCase() === toToken.address.toLowerCase()) {
+                  setSwapError(`Cannot select ${selectedToken.symbol} for both "From" and "To". Please choose a different token.`);
+                  return;
+                }
+                setFromToken(selectedToken);
                 setCurrentSwapStep(SwapStep.INITIAL);
                 setSwapError('');
                 reset();
@@ -471,11 +718,18 @@ export default function Swap() {
               className="w-full px-3 py-2 mt-1 text-gray-900 dark:text-gray-100 bg-white dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
             >
               <option value="">Select Token</option>
-              {userTokens.map(token => (
-                <option key={token.address} value={token.address}>{token.symbol} (Bal: {token.balance})</option>
-              ))}
+              {userTokens
+                .filter(token => !toToken || token.address.toLowerCase() !== toToken.address.toLowerCase())
+                .map(token => (
+                  <option 
+                    key={token.address} 
+                    value={token.address}
+                  >
+                    {token.symbol} (Bal: {formatBalance(token.balance)})
+                  </option>
+                ))}
             </select>
-            {fromToken && <p className="text-sm text-gray-500 dark:text-gray-300">Balance: {fromToken.balance} {fromToken.symbol}</p>}
+            {fromToken && <p className="text-sm text-gray-500 dark:text-gray-300">Balance: {formatBalance(fromToken.balance)} {fromToken.symbol}</p>}
           </div>
 
           <div className="flex justify-center -my-4">
@@ -484,17 +738,26 @@ export default function Swap() {
 
           {/* To Token Input */}
           <div className="p-4 space-y-2 bg-gray-100 dark:bg-neutral-800 rounded-lg">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">To (Estimated)</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">To</label>
             <input 
               type="text" 
-              value={estimatedOutput}
-              readOnly
+              value={toAmount}
+              onChange={(e) => {
+                setIsCalculatingFrom(true);
+                setToAmount(e.target.value);
+              }}
               placeholder="0.0"
               className="w-full px-3 py-2 text-2xl text-gray-900 dark:text-gray-100 bg-transparent border-none rounded-md focus:ring-0"
             />
             <select 
               onChange={(e) => {
-                setToToken(userTokens.find(t => t.address === e.target.value) || null);
+                const selectedToken = userTokens.find(t => t.address === e.target.value) || null;
+                // Prevent selecting the same token as fromToken
+                if (selectedToken && fromToken && selectedToken.address.toLowerCase() === fromToken.address.toLowerCase()) {
+                  setSwapError(`Cannot select ${selectedToken.symbol} for both "From" and "To". Please choose a different token.`);
+                  return;
+                }
+                setToToken(selectedToken);
                 setCurrentSwapStep(SwapStep.INITIAL);
                 setSwapError('');
                 reset();
@@ -503,22 +766,30 @@ export default function Swap() {
               className="w-full px-3 py-2 mt-1 text-gray-900 dark:text-gray-100 bg-white dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
             >
               <option value="">Select Token</option>
-              {userTokens.map(token => (
-                <option key={token.address} value={token.address}>{token.symbol}</option>
-              ))}
+              {userTokens
+                .filter(token => !fromToken || token.address.toLowerCase() !== fromToken.address.toLowerCase())
+                .map(token => (
+                  <option 
+                    key={token.address} 
+                    value={token.address}
+                  >
+                    {token.symbol} (Bal: {formatBalance(token.balance)})
+                  </option>
+                ))}
             </select>
+            {toToken && <p className="text-sm text-gray-500 dark:text-gray-300">Balance: {formatBalance(toToken.balance)} {toToken.symbol}</p>}
           </div>
 
-          {/* Warning about conservative estimates */}
-          {fromToken && toToken && fromAmount && !swapError && (
-            <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg dark:bg-yellow-950/20 dark:border-yellow-900">
-              <p className="text-sm text-yellow-700 font-medium dark:text-yellow-200">⚠️ Conservative Estimates Applied:</p>
-              <div className="mt-1 text-xs text-yellow-600 dark:text-yellow-300">
+          {/* Info about exchange rate */}
+          {fromToken && toToken && (fromAmount || toAmount) && !swapError && (
+            <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg dark:bg-blue-950/20 dark:border-blue-900">
+              <p className="text-sm text-blue-700 font-medium dark:text-blue-200">ℹ️ Exchange Rate:</p>
+              <div className="mt-1 text-xs text-blue-600 dark:text-blue-300">
                 <ul className="list-disc list-inside space-y-1">
-                  <li>Very conservative estimates (80-85% of input) to prevent contract reverts</li>
-                  <li>Higher slippage tolerance (2%) for better success rate</li>
-                  <li>Try smaller amounts first (0.1 or 0.5 tokens)</li>
-                  <li>Ensure the liquidity pool has sufficient liquidity</li>
+                  <li>Amounts are calculated based on the current pool exchange rate</li>
+                  <li>You can enter amounts in either field - the other will update automatically</li>
+                  <li>Slippage tolerance (2%) is applied to protect against price changes</li>
+                  <li>Final amount may vary slightly due to slippage protection</li>
                 </ul>
               </div>
             </div>
